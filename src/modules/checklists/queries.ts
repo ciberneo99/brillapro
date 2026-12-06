@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export type TemplateSummary = {
   id: string; name: string; is_active: boolean; service_type_id: string; item_count: number;
 };
-export type TemplateItem = { id: string; category: string; title: string; instructions: string | null; position: number };
+export type TemplateItem = { id: string; category: string; title: string; instructions: string | null; position: number; included: boolean };
 export type TemplateDetail = {
   id: string; name: string; instructions: string | null; is_active: boolean; service_type_id: string; items: TemplateItem[];
 };
@@ -27,7 +27,7 @@ export async function getTemplate(id: string): Promise<TemplateDetail | null> {
     .from("checklist_templates").select("id,name,instructions,is_active,service_type_id").eq("id", id).maybeSingle();
   if (!data) return null;
   const { data: items } = await supabase
-    .from("checklist_template_items").select("id,category,title,instructions,position")
+    .from("checklist_template_items").select("id,category,title,instructions,position,included")
     .eq("template_id", id).order("position").order("created_at");
   return { ...data, items: items ?? [] };
 }

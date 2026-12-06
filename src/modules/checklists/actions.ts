@@ -6,8 +6,8 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
+import { IMAGE_MAX_BYTES, IMAGE_TYPES, readChecklistImage } from "./image-ai";
 import { normalizeName, normalizeSentences } from "@/lib/text";
-import { getTemplate } from "./queries";
 
 const name = (max: number) => z.string().transform((v) => normalizeName(v).trim()).pipe(z.string().min(1).max(max));
 const optText = (max: number) =>
@@ -16,14 +16,9 @@ const optText = (max: number) =>
 const templateSchema = z.object({
   name: name(120), service_type_id: z.string().uuid(), instructions: optText(2000),
 });
-const itemSchema = z.object({
-  category: z.string().optional().transform((v) => normalizeName(v ?? "").trim()).pipe(z.string().max(80)),
-  title: z.string().transform((v) => normalizeSentences(v).trim()).pipe(z.string().min(1).max(200)),
-  instructions: optText(1000),
-});
 
 const raw = (f: FormData) => Object.fromEntries([...f.entries()].filter(([, v]) => typeof v === "string"));
-const back = (id: string, q = "") => `/notebook/checklists/${id}${q}`;
+const back = (id: string, q = "") => `/notebook/checklists?t=${id}&edit=1${q.replace("?", "&")}`;
 
 async function guard() {
   const ctx = await requireContext();
@@ -48,16 +43,6 @@ export async function createTemplate(formData: FormData) {
   redirect(back(data.id));
 }
 
-export async function updateTemplate(id: string, formData: FormData) {
-  await guard();
-  const p = templateSchema.pick({ name: true, instructions: true }).safeParse(raw(formData));
-  if (!p.success) redirect(back(id, "?error=invalid"));
-  const supabase = await createClient();
-  const { error } = await supabase.from("checklist_templates").update(p.data).eq("id", id);
-  revalidatePath("/notebook/checklists");
-  redirect(back(id, error ? "?error=invalid" : "?saved=1"));
-}
-
 export async function activateTemplate(id: string) {
   await guard();
   const supabase = await createClient();
@@ -66,51 +51,58 @@ export async function activateTemplate(id: string) {
   redirect(back(id, "?saved=1"));
 }
 
-export async function addItem(templateId: string, formData: FormData) {
-  const ctx = await guard();
-  const p = itemSchema.safeParse(raw(formData));
-  if (!p.success) redirect(back(templateId, "?error=invalid"));
+/** One layout section as sent by the drag-and-drop board. */
+const layoutSchema = z.array(z.object({
+  category: z.string().max(80),
+  items: z.array(z.object({
+    id: z.string().uuid().nullable(),
+    title: z.string().min(1).max(200),
+    instructions: z.string().max(1000),
+    included: z.boolean(),
+  })).max(500),
+})).max(60);
+
+/** Saves the whole board in one go: sections, order, wording, included/not included and deletions. */
+export async function saveChecklistLayout(templateId: string, layout: unknown, meta: { name: string; instructions: string }): Promise<{ ok: boolean }> {
+  await guard();
+  const p = layoutSchema.safeParse(layout);
+  const m = templateSchema.pick({ name: true, instructions: true }).safeParse(meta);
+  if (!p.success || !m.success || !/^[0-9a-f-]{36}$/i.test(templateId)) return { ok: false };
+  const clean = p.data.map((sec) => ({
+    category: normalizeName(sec.category).trim(),
+    items: sec.items.map((it) => ({ ...it, title: normalizeSentences(it.title).trim(), instructions: normalizeSentences(it.instructions).trim() })).filter((it) => it.title !== ""),
+  }));
   const supabase = await createClient();
-  const { data: last } = await supabase
-    .from("checklist_template_items").select("position").eq("template_id", templateId).order("position", { ascending: false }).limit(1);
-  const { error } = await supabase.from("checklist_template_items").insert({
-    ...p.data, tenant_id: ctx.tenant.id, template_id: templateId, position: (last?.[0]?.position ?? 0) + 1,
-  });
-  revalidatePath(back(templateId));
-  redirect(back(templateId, error ? "?error=invalid" : ""));
+  const { error } = await supabase.rpc("save_checklist_layout", { p_template: templateId, p_layout: clean });
+  if (!error) await supabase.from("checklist_templates").update(m.data).eq("id", templateId);
+  revalidatePath("/notebook/checklists");
+  return { ok: !error };
 }
 
-export async function updateItem(templateId: string, itemId: string, formData: FormData) {
-  await guard();
-  const p = itemSchema.safeParse(raw(formData));
-  if (!p.success) redirect(back(templateId, "?error=invalid"));
-  const supabase = await createClient();
-  const { error } = await supabase.from("checklist_template_items").update(p.data).eq("id", itemId).eq("template_id", templateId);
-  revalidatePath(back(templateId));
-  redirect(back(templateId, error ? "?error=invalid" : ""));
-}
+// ───────── Import a checklist from a picture (suggestions only; the board shows them and nothing is saved until Save) -----
+export type ImportedChecklist = {
+  title: string; notice: string;
+  sections: { category: string; items: { id: null; title: string; instructions: string; included: boolean }[] }[];
+};
+export type ImportResult = { ok: true; data: ImportedChecklist } | { ok: false; error: "denied" | "type" | "size" | "disabled" | "failed" | "empty" };
 
-export async function deleteItem(templateId: string, itemId: string) {
+export async function importChecklistFromImage(formData: FormData): Promise<ImportResult> {
   await guard();
-  const supabase = await createClient();
-  await supabase.from("checklist_template_items").delete().eq("id", itemId).eq("template_id", templateId);
-  revalidatePath(back(templateId));
-  redirect(back(templateId));
-}
-
-/** Move one item up/down in the list; the DB renumbers atomically. */
-export async function moveItem(templateId: string, itemId: string, dir: "up" | "down") {
-  await guard();
-  const t = await getTemplate(templateId);
-  if (!t) redirect("/notebook/checklists");
-  const ids = t.items.map((i) => i.id);
-  const i = ids.indexOf(itemId);
-  const j = dir === "up" ? i - 1 : i + 1;
-  if (i >= 0 && j >= 0 && j < ids.length) {
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    const supabase = await createClient();
-    await supabase.rpc("reorder_template_items", { p_template: templateId, p_ids: ids });
-  }
-  revalidatePath(back(templateId));
-  redirect(back(templateId));
+  const f = formData.get("image");
+  if (!(f instanceof File) || f.size === 0 || !(IMAGE_TYPES as readonly string[]).includes(f.type)) return { ok: false, error: "type" };
+  if (f.size > IMAGE_MAX_BYTES) return { ok: false, error: "size" };
+  const r = await readChecklistImage({ base64: Buffer.from(await f.arrayBuffer()).toString("base64"), mediaType: f.type });
+  if (!r.ok) return r;
+  const sections = r.reading.sections
+    .map((sec) => ({
+      category: normalizeName(sec.category).trim().slice(0, 80),
+      items: sec.items
+        .map((it) => ({ id: null, title: normalizeSentences(it.title).trim().slice(0, 200), instructions: normalizeSentences(it.note).trim().slice(0, 1000), included: it.included }))
+        .filter((it) => it.title !== "")
+        .slice(0, 100),
+    }))
+    .filter((sec) => sec.items.length > 0)
+    .slice(0, 30);
+  if (sections.length === 0) return { ok: false, error: "empty" };
+  return { ok: true, data: { title: normalizeName(r.reading.title).trim().slice(0, 120), notice: r.reading.notice.trim().slice(0, 2000), sections } };
 }
