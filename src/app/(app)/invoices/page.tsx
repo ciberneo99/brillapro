@@ -9,7 +9,9 @@ import { formatMoney, quoteNumber } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
 import { getInvoiceSettings, listInvoices, outstanding, PAGE_SIZE } from "@/modules/invoices/queries";
+import { StatusDot } from "@/components/invoices/StatusDot";
 import { INVOICE_STATUSES } from "@/modules/invoices/schema";
+import { FILTER_ORDER } from "@/modules/invoices/status-colors";
 
 export const metadata = { title: "Invoices" };
 type SP = { status?: string; page?: string };
@@ -26,7 +28,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     outstanding(),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const active = (INVOICE_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
+  const active = sp.status === "unpaid" || (INVOICE_STATUSES as readonly string[]).includes(sp.status ?? "") ? sp.status : undefined;
   const href = (o: { status?: string; page?: string }) => {
     const p = new URLSearchParams();
     if (o.status) p.set("status", o.status);
@@ -53,7 +55,11 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
 
       <div className="flex flex-wrap gap-2">
         <Link href={href({})} className={pill(!active)}>{t("all")}</Link>
-        {INVOICE_STATUSES.map((s) => <Link key={s} href={href({ status: s })} className={pill(active === s)}>{t(`status.${s}`)}</Link>)}
+        {FILTER_ORDER.map((s) => (
+          <Link key={s} href={href({ status: s })} className={cn(pill(active === s), "inline-flex items-center gap-2")}>
+            <StatusDot status={s} />{s === "unpaid" ? t("unpaid") : t(`status.${s}`)}
+          </Link>
+        ))}
       </div>
 
       {rows.length === 0 ? (

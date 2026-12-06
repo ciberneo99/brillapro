@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Ban, ChevronDown, Copy, Download, Eye, Mail, Plus, Printer, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Ban, ChevronDown, Copy, Download, Eye, Mail, Pencil, Plus, Printer, Save, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button, cn } from "@/components/ui";
 import { deleteInvoice, duplicateInvoice, markInvoiceSent, recordPayment, voidInvoice } from "@/modules/invoices/actions";
@@ -10,7 +10,7 @@ import { InvoiceStatusMenu } from "./InvoiceStatusMenu";
 import { PaymentFields } from "./PaymentFields";
 
 type Props = {
-  id: string; status: string; draft: boolean; canWrite: boolean; canVoid: boolean; canPay: boolean; mailto: string | null; resend: boolean;
+  id: string; status: string; displayStatus: string; draft: boolean; editing: boolean; canEdit: boolean; canWrite: boolean; canVoid: boolean; canPay: boolean; mailto: string | null; resend: boolean;
   balanceText: string; today: string; currency: string; dateFormat: string;
 };
 
@@ -59,7 +59,16 @@ export function InvoiceToolbar(p: Props) {
         <ArrowLeft className="h-4 w-4" aria-hidden />{t("back")}
       </Link>
 
-      {p.canWrite && <InvoiceStatusMenu id={p.id} status={p.status} />}
+      {p.canEdit && !p.draft && p.editing && (
+        <Button type="submit" form="invoice-form"><Save className="mr-1 h-4 w-4" aria-hidden />{t("toolbar.save")}</Button>
+      )}
+      {p.canEdit && !p.draft && (p.editing ? (
+        <Link href={`/invoices/${p.id}`} className="bp-fx inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:border-primary hover:bg-primary-soft">{t("toolbar.cancel")}</Link>
+      ) : (
+        <Link href={`/invoices/${p.id}?edit=1`} className="bp-fx inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-4 text-sm font-medium hover:border-primary hover:bg-primary-soft"><Pencil className="h-4 w-4" aria-hidden />{t("toolbar.edit")}</Link>
+      ))}
+
+      {p.canWrite && <InvoiceStatusMenu id={p.id} displayStatus={p.displayStatus} />}
 
       {p.canWrite && (
         <span className="group relative inline-flex">
@@ -69,7 +78,7 @@ export function InvoiceToolbar(p: Props) {
           {!p.canPay && (
             <span
               id="pay-unavailable" role="tooltip"
-              className="pointer-events-none absolute right-0 top-full z-30 mt-3 w-80 max-w-[80vw] translate-y-1 rounded-xl bg-orange-500 px-4 py-3 text-left text-base font-medium leading-snug text-white opacity-0 shadow-[0_0_0_1px_rgb(251_146_60),0_10px_28px_-6px_rgb(249_115_22/0.75),0_0_26px_2px_rgb(249_115_22/0.55)] transition duration-150 group-hover:translate-y-0 group-hover:opacity-100"
+              className="pointer-events-none absolute right-0 top-full z-30 mt-3 w-80 max-w-[80vw] translate-y-1 rounded-xl bg-orange-700 px-4 py-3 text-left text-base font-medium leading-snug text-white opacity-0 shadow-[0_0_0_1px_rgb(251_146_60),0_10px_28px_-6px_rgb(194_65_12/0.75),0_0_26px_2px_rgb(194_65_12/0.55)] transition duration-150 group-hover:translate-y-0 group-hover:opacity-100"
             >
               {t("toolbar.paymentNotAvailable")}
             </span>
@@ -83,7 +92,7 @@ export function InvoiceToolbar(p: Props) {
         </Button>
         {menu && (
           <div role="menu" className="absolute right-0 z-30 mt-1 w-60 rounded-xl border border-line bg-surface p-1.5 shadow-lg">
-            {p.canWrite && p.draft && (
+            {p.canWrite && p.editing && (
               <button type="submit" form="invoice-form" role="menuitem" className={item} onClick={() => setMenu(false)}><Save className="h-4 w-4" aria-hidden />{t("toolbar.save")}</button>
             )}
             {p.canWrite && (p.draft || p.resend) && (

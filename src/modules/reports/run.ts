@@ -114,18 +114,19 @@ async function revenueByClient(c: RunCtx): Promise<ReportResult> {
     x.count++; x.total += r.total_cents; x.paid += r.paid_cents;
     by.set(r.customer_id, x);
   }
-  const rows = [...by.values()].sort((a, b) => b.total - a.total);
-  const grand = sum(rows, (r) => r.total);
+  // Revenue = money actually received: clients with no payments applied yet don't count as income.
+  const rows = [...by.values()].filter((r) => r.paid > 0).sort((a, b) => b.paid - a.paid);
+  const grand = sum(rows, (r) => r.paid);
   return {
     tableTitle: c.t("clientList"),
-    stats: [stat(c.t("clients"), rows.length, "int", c.t("hintClients")), stat(c.t("totalInvoiced"), grand, "money", c.t("hintInvoiced"), "green"), stat(c.t("averagePerClient"), avg(grand, rows.length), "money", c.t("hintPerClient"), "accent")],
+    stats: [stat(c.t("clients"), rows.length, "int", c.t("hintClients")), stat(c.t("totalCollected"), grand, "money", c.t("hintCollected"), "green"), stat(c.t("averagePerClient"), avg(grand, rows.length), "money", c.t("hintPerClient"), "accent")],
     cols: [
       { key: "customer", label: c.t("customer"), kind: "text", link: true }, { key: "invoices", label: c.t("invoices"), kind: "int" },
       { key: "invoiced", label: c.t("invoiced"), kind: "money" }, { key: "paid", label: c.t("paid"), kind: "money" },
       { key: "balance", label: c.t("balance"), kind: "money" }, { key: "share", label: c.t("share"), kind: "pct" },
     ],
-    rows: rows.map((r) => ({ customer: r.name, _href: `/customers/${r.id}`, invoices: r.count, invoiced: r.total, paid: r.paid, balance: r.total - r.paid, share: grand ? Math.round((r.total / grand) * 1000) / 10 : 0 })),
-    totals: { customer: c.t("totalRow"), invoices: sum(rows, (r) => r.count), invoiced: grand, paid: sum(rows, (r) => r.paid), balance: grand - sum(rows, (r) => r.paid) },
+    rows: rows.map((r) => ({ customer: r.name, _href: `/customers/${r.id}`, invoices: r.count, invoiced: r.total, paid: r.paid, balance: r.total - r.paid, share: grand ? Math.round((r.paid / grand) * 1000) / 10 : 0 })),
+    totals: { customer: c.t("totalRow"), invoices: sum(rows, (r) => r.count), invoiced: sum(rows, (r) => r.total), paid: grand, balance: sum(rows, (r) => r.total - r.paid) },
   };
 }
 

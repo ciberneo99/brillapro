@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import { cn } from "@/components/ui";
@@ -10,17 +11,19 @@ const TONE: Record<Tone, string> = {
 };
 
 /** Headline number in solid color: the one loud element of the dashboard. */
-export function KpiTile({ tone, icon: Icon, label, value, badge }: { tone: Tone; icon: LucideIcon; label: string; value: string; badge?: string }) {
-  return (
-    <div className={cn("rounded-2xl p-4 text-white shadow-card sm:p-5", TONE[tone])}>
+export function KpiTile({ tone, icon: Icon, label, value, badge, href }: { tone: Tone; icon: LucideIcon; label: string; value: string; badge?: string; href?: string }) {
+  const cls = cn("block rounded-2xl p-4 text-white shadow-card sm:p-5", TONE[tone], href && "transition hover:brightness-105 hover:shadow-lg");
+  const content = (
+    <>
       <div className="flex items-start justify-between gap-2">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20"><Icon className="h-5 w-5" aria-hidden /></span>
         {badge && <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-medium">{badge}</span>}
       </div>
       <p className="mt-3 text-xs opacity-90 sm:mt-4 sm:text-sm">{label}</p>
       <p className="mt-0.5 break-words text-xl font-extrabold tracking-tight sm:text-3xl">{value}</p>
-    </div>
+    </>
   );
+  return href ? <Link href={href} className={cls}>{content}</Link> : <div className={cls}>{content}</div>;
 }
 
 /** Change against last month. `format` renders the absolute difference. */
@@ -36,16 +39,18 @@ export function Trend({ now, before, format, suffix }: { now: number; before: nu
   );
 }
 
-export function StatTile({ icon: Icon, label, value, hint, trend }: { icon: LucideIcon; label: string; value: string; hint: string; trend: React.ReactNode }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5">
+export function StatTile({ icon: Icon, label, value, hint, trend, href }: { icon: LucideIcon; label: string; value: string; hint: string; trend?: React.ReactNode; href?: string }) {
+  const cls = cn("block rounded-2xl border border-line bg-surface p-4 shadow-card sm:p-5", href && "transition hover:border-primary hover:bg-primary-soft");
+  const content = (
+    <>
       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary-soft text-primary"><Icon className="h-[18px] w-[18px]" aria-hidden /></span>
       <p className="mt-3 text-sm text-muted">{label}</p>
       <p className="mt-0.5 break-words text-xl font-bold tracking-tight sm:text-2xl">{value}</p>
       <p className="mt-1 text-xs text-muted">{hint}</p>
-      <div className="mt-3">{trend}</div>
-    </div>
+      {trend && <div className="mt-3">{trend}</div>}
+    </>
   );
+  return href ? <Link href={href} className={cls}>{content}</Link> : <div className={cls}>{content}</div>;
 }
 
 export function Panel({ title, action, icon: Icon, children, className }: { title: string; action?: React.ReactNode; icon?: LucideIcon; children: React.ReactNode; className?: string }) {

@@ -23,7 +23,7 @@ import { SavedToast } from "@/components/ui/SavedToast";
 
 export const metadata = { title: "Invoice" };
 
-export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
+export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; edit?: string }> }) {
   const ctx = await requireContext();
   if (!can(ctx.role, "invoices:read")) redirect("/dashboard");
   const { id } = await params;
@@ -36,7 +36,8 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const settings = await getInvoiceSettings(ctx.tenant.id);
   const canWrite = can(ctx.role, "invoices:write");
   const draft = inv.status === "draft";
-  const editable = draft && canWrite;
+  const canEdit = canWrite && inv.status !== "void";
+  const editable = canEdit && (draft || sp.edit === "1");
   const cur = ctx.settings.currency;
   const fmt = ctx.settings.date_format;
   const m = (c: number) => formatMoney(c, cur);
@@ -82,14 +83,21 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
           </p>
         </div>
         <InvoiceToolbar
-          id={id} status={inv.status} draft={draft} canWrite={canWrite} canVoid={inv.status === "sent" && x.paid_cents === 0} canPay={open} mailto={mailto} resend={!draft}
+          id={id} status={inv.status} displayStatus={inv.display_status} draft={draft} editing={editable} canEdit={canEdit} canWrite={canWrite} canVoid={inv.status === "sent" && x.paid_cents === 0} canPay={open} mailto={mailto} resend={!draft}
           balanceText={centsToMoneyText(x.balance_cents)} today={today} currency={cur} dateFormat={fmt}
         />
       </div>
 
-      {sp.error && sp.error !== "invalid" && <Alert>{t(sp.error === "payment" ? "paymentError" : sp.error === "issue" ? "issueError" : "voidError")}</Alert>}
+      {sp.error && sp.error !== "invalid" && <Alert>{t(sp.error === "payment" ? "paymentError" : sp.error === "issue" ? "issueError" : sp.error === "total" ? "totalBelowPaid" : "voidError")}</Alert>}
       {sp.saved && <SavedToast>{t("saved")}</SavedToast>}
-      {!draft && <p className="text-sm text-muted">{t("lockedNote")}</p>}
+      {!draft && !editable && <p className="text-sm text-muted">{t(canEdit ? "editableNote" : "lockedNote")}</p>}
+
+      {editable && !draft && inv.payments.length > 0 && (
+        <PaymentHistory
+          invoiceId={id} currency={cur} dateFormat={fmt} canManage={false}
+          payments={inv.payments.map((p) => ({ ...p, paid_label: formatDateOnly(p.paid_on, fmt) }))}
+        />
+      )}
 
       {editable ? (
         <InvoiceEditor

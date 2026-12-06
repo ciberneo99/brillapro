@@ -63,7 +63,7 @@ export async function duplicateInvoice(id: string) {
   redirect(page(data as string, "?saved=1"));
 }
 
-/** Saves the whole draft in one go: header, customer, and every line in the order shown on screen. */
+/** Saves the whole invoice in one go (drafts, and sent invoices via Edit): header, customer, and every line in the order shown on screen. */
 export async function saveInvoiceDraft(id: string, formData: FormData) {
   await guard();
   const h = invoiceHeaderSchema.safeParse(raw(formData));
@@ -83,7 +83,8 @@ export async function saveInvoiceDraft(id: string, formData: FormData) {
   });
   revalidatePath(page(id));
   revalidatePath("/invoices");
-  redirect(page(id, error ? "?error=invalid" : "?saved=1"));
+  // On failure keep the editor open (?edit=1 matters for already-sent invoices; drafts always show it).
+  redirect(page(id, error ? (/total below payments/.test(error.message) ? "?error=total&edit=1" : "?error=invalid&edit=1") : "?saved=1"));
 }
 
 /** Issues a draft (marks it sent). Called right before the browser opens the user's own email app. */

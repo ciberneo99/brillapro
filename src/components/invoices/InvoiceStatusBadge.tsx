@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { cn } from "@/components/ui";
+import { StatusDot } from "./StatusDot";
 
 const TONE: Record<string, string> = {
   draft: "bg-surface-2 text-muted",
@@ -12,5 +13,5 @@ const TONE: Record<string, string> = {
 
 export async function InvoiceStatusBadge({ status }: { status: string }) {
   const t = await getTranslations("invoices.status");
-  return <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[status] ?? TONE.draft)}>{t(status)}</span>;
+  return <span className={cn("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", TONE[status] ?? TONE.draft)}><StatusDot status={status} />{t(status)}</span>;
 }

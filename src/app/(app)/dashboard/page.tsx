@@ -3,8 +3,9 @@ import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import {
   ArrowRight, Banknote, CalendarDays, CheckSquare, CircleDollarSign, ListChecks, PiggyBank,
-  Plus, TrendingUp, UserPlus, Users, Wallet, Receipt, Gauge,
+  Plus, TrendingUp, UserMinus, UserPlus, Users, Wallet, Receipt,
 } from "lucide-react";
+import { listChurnedCustomers } from "@/modules/customers/churn";
 import { BarChart, Donut, LineChart } from "@/components/dashboard/charts";
 import { KpiTile, Panel, StatTile, Trend } from "@/components/dashboard/tiles";
 import { formatDateOnly } from "@/lib/dates";
@@ -23,6 +24,9 @@ const METHOD_COLOR: Record<string, string> = {
   cash: "var(--c-blue)", check: "var(--c-amber)", venmo: "var(--c-teal)", zelle: "var(--c-green)",
   card: "var(--c-rose)", bank_transfer: "var(--c-violet)", other: "var(--fg-muted)",
 };
+
+/** Soft alternating row tints (blended with the background, so they work in dark mode too). */
+const ROW_TINTS = ["var(--c-blue)", "var(--c-green)", "var(--c-amber)", "var(--c-violet)"];
 
 export default async function DashboardPage() {
   const ctx = await requireContext();
@@ -69,8 +73,7 @@ export default async function DashboardPage() {
 
   const monthLabels = d.months.map(monthLabel);
   const cj = d.completedJobs;
-  const avgNow = cj && cj.thisMonth > 0 ? Math.round(revMonth / cj.thisMonth) : 0;
-  const avgPrev = cj && cj.lastMonth > 0 ? Math.round(revPrev / cj.lastMonth) : 0;
+  const churned = d.customers && cj ? await listChurnedCustomers(today) : null;
   const perCustNow = d.customers && d.customers.active > 0 ? Math.round(revMonth / d.customers.active) : 0;
   const hasStats = d.customers || cj || d.payments;
 
@@ -114,7 +117,7 @@ export default async function DashboardPage() {
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3" aria-label={t("kpis")}>
         {money && <KpiTile tone="green" icon={TrendingUp} label={t("cards.revenueYtd")} value={fmt(revYtd)} badge={today.slice(0, 4)} />}
         {money && <KpiTile tone="blue" icon={CircleDollarSign} label={t("cards.revenueMonth")} value={fmt(revMonth)} badge={monthName(thisM)} />}
-        {d.outstanding && <KpiTile tone="amber" icon={Wallet} label={t("cards.outstanding")} value={fmt(d.outstanding.cents)} badge={t("invoicesCount", { count: d.outstanding.count })} />}
+        {d.outstanding && <KpiTile tone="amber" icon={Wallet} label={t("cards.outstanding")} value={fmt(d.outstanding.cents)} badge={t("invoicesCount", { count: d.outstanding.count })} href="/invoices?status=unpaid" />}
         {d.customers && <KpiTile tone="teal" icon={Users} label={t("cards.customers")} value={String(d.customers.active)} badge={t("activeBadge")} />}
         {d.expenses && <KpiTile tone="red" icon={Banknote} label={t("cards.expenses")} value={fmt(expMonth)} badge={monthName(thisM)} />}
         {money && d.expenses && <KpiTile tone="cyan" icon={PiggyBank} label={t("cards.profit")} value={fmt(profit)} badge={profit >= 0 ? t("profitable") : t("loss")} />}
@@ -132,9 +135,8 @@ export default async function DashboardPage() {
               <StatTile icon={CheckSquare} label={t("growth.completedJobs")} value={String(cj.thisMonth)} hint={t("growth.completedJobsHint")}
                 trend={<Trend now={cj.thisMonth} before={cj.lastMonth} format={String} suffix={t("growth.vsLast")} />} />
             )}
-            {cj && money && (
-              <StatTile icon={Gauge} label={t("growth.avgJob")} value={fmt(avgNow)} hint={t("growth.avgJobHint")}
-                trend={<Trend now={avgNow} before={avgPrev} format={fmt} suffix={t("growth.vsLast")} />} />
+            {churned && (
+              <StatTile icon={UserMinus} label={t("growth.churn")} value={String(churned.length)} hint={t("growth.churnHint")} href="/customers/churn" />
             )}
             {d.customers && money && (
               <StatTile icon={Receipt} label={t("growth.perCustomer")} value={fmt(perCustNow)} hint={t("growth.perCustomerHint")}
@@ -202,10 +204,10 @@ export default async function DashboardPage() {
           {d.upcoming && (
             <Panel title={t("upcoming.title")} icon={CalendarDays} action={<Link href="/jobs" className="flex items-center gap-1 text-sm font-medium text-primary hover:underline">{t("viewAll")} <ArrowRight className="h-4 w-4" aria-hidden /></Link>}>
               {d.upcoming.length === 0 ? <p className="py-8 text-center text-sm text-muted">{t("upcoming.empty")}</p> : (
-                <ul className="divide-y divide-line">
-                  {d.upcoming.map((j) => (
-                    <li key={j.id}>
-                      <Link href={`/jobs/${j.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-primary">
+                <ul className="space-y-1.5">
+                  {d.upcoming.map((j, i) => (
+                    <li key={j.id} className="rounded-xl" style={{ backgroundColor: `color-mix(in srgb, ${ROW_TINTS[i % ROW_TINTS.length]} 12%, transparent)` }}>
+                      <Link href={`/jobs/${j.id}`} className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-sm transition hover:ring-1 hover:ring-primary">
                         <span className="min-w-0"><span className="block truncate font-medium">{j.title}</span><span className="block truncate text-xs text-muted">{j.customer_name}</span></span>
                         <span className="shrink-0 text-xs text-muted">{formatDateOnly(j.scheduled_date, ctx.settings.date_format)}{j.start_time ? ` · ${j.start_time.slice(0, 5)}` : ""}</span>
                       </Link>

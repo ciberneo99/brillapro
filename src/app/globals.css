@@ -30,6 +30,8 @@
   --c-blue: #2563eb; --c-green: #16a34a; --c-violet: #7c3aed; --c-amber: #d97706; --c-rose: #e11d48; --c-teal: #0d9488;
   /* Two alternating note backgrounds (teal / sand). Text contrast is above 10:1, muted text above 5:1. */
   --note-a: #e3f3f0; --note-b: #fdf1d3;
+  /* Invoice status dots (all above 3:1 on the card surface). */
+  --st-draft: #6b7280; --st-sent: #2563eb; --st-unpaid: #ea580c; --st-partial: #a16207; --st-paid: #15803d; --st-overdue: #9f1239; --st-void: #dc2626;
 }
 
 [data-theme="dark"] {
@@ -56,6 +58,7 @@
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   --c-blue: #60a5fa; --c-green: #4ade80; --c-violet: #a78bfa; --c-amber: #fbbf24; --c-rose: #fb7185; --c-teal: #2dd4bf;
   --note-a: #153a3d; --note-b: #3b3116;
+  --st-draft: #9ca3af; --st-sent: #60a5fa; --st-unpaid: #fb923c; --st-partial: #facc15; --st-paid: #4ade80; --st-overdue: #f472b6; --st-void: #f87171;
 }
 
 /* System default: follow the device with no JavaScript, so there is no flash. */
@@ -84,6 +87,7 @@
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
   --c-blue: #60a5fa; --c-green: #4ade80; --c-violet: #a78bfa; --c-amber: #fbbf24; --c-rose: #fb7185; --c-teal: #2dd4bf;
     --note-a: #153a3d; --note-b: #3b3116;
+    --st-draft: #9ca3af; --st-sent: #60a5fa; --st-unpaid: #fb923c; --st-partial: #facc15; --st-paid: #4ade80; --st-overdue: #f472b6; --st-void: #f87171;
   }
 }
 [data-theme="system"] { color-scheme: light dark; }

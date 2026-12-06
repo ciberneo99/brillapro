@@ -6,7 +6,9 @@ import clsx from "clsx";
 
 const cn = clsx;
 
-export type MenuOption = { value: string; label: string; disabled?: boolean };
+export type MenuOption = { value: string; label: string; disabled?: boolean; dot?: string };
+
+const Dot = ({ color }: { color: string }) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />;
 
 /**
  * A drop-down list in the app's own style: rounded panel that fades in, soft teal highlight, check on the chosen item.
@@ -91,7 +93,10 @@ export function SelectMenu({
           className,
         )}
       >
-        <span className={cn("truncate", !selected && "text-muted")}>{selected?.label ?? placeholder}</span>
+        <span className={cn("flex min-w-0 items-center gap-2", !selected && "text-muted")}>
+          {selected?.dot && <Dot color={selected.dot} />}
+          <span className="truncate">{selected?.label ?? placeholder}</span>
+        </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted transition-transform duration-150", open && "rotate-180 text-primary")} aria-hidden />
       </button>
       {open && pos && (
@@ -111,7 +116,7 @@ export function SelectMenu({
                 o.disabled && "cursor-not-allowed opacity-50",
               )}
             >
-              <span className="truncate">{o.label}</span>
+              <span className="flex min-w-0 items-center gap-2">{o.dot && <Dot color={o.dot} />}<span className="truncate">{o.label}</span></span>
               {o.value === current && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden />}
             </li>
           ))}

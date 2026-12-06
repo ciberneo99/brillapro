@@ -27,7 +27,8 @@ export async function listInvoices(params: { status?: string; customerId?: strin
   let q = supabase
     .from("invoices_overview")
     .select("id,number,status,display_status,due_date,customer_name,customer_id,total_cents,balance_cents", { count: "exact" });
-  if (params.status && (INVOICE_STATUSES as readonly string[]).includes(params.status)) q = q.eq("display_status", params.status);
+  if (params.status === "unpaid") q = q.in("display_status", ["sent", "partial", "overdue"]).gt("balance_cents", 0);
+  else if (params.status && (INVOICE_STATUSES as readonly string[]).includes(params.status)) q = q.eq("display_status", params.status);
   if (params.customerId) q = q.eq("customer_id", params.customerId);
   const { data, count } = await q.order("number", { ascending: false }).range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
   return { rows: (data ?? []) as InvoiceListRow[], total: count ?? 0, page };
