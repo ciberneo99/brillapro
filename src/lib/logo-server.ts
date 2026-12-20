@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { isHexColor, isLogoSize, type LogoSize } from "@/lib/brand-color";
+import { shrinkLogo } from "@/lib/logo-resize";
 
 /** Short-lived link to the company logo for the screen (the bucket is private). */
 export async function logoUrl(path: string | null): Promise<string | null> {
@@ -16,7 +17,9 @@ export async function logoForPdf(path: string | null): Promise<{ data: Buffer; f
   const supabase = await createClient();
   const { data } = await supabase.storage.from("logos").download(path);
   if (!data) return null;
-  return { data: Buffer.from(await data.arrayBuffer()), format: path.endsWith(".png") ? "png" : "jpg" };
+  const format = path.endsWith(".png") ? "png" : "jpg";
+  // Logos uploaded before they were shrunk can be thousands of pixels wide: decoding those is what exhausts memory on small servers.
+  return { data: await shrinkLogo(Buffer.from(await data.arrayBuffer()), format), format };
 }
 
 /** The company's brand color (null = the app green) and how big its logo is drawn on invoices and quotes. */

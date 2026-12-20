@@ -12,6 +12,7 @@ import { normalizeZip } from "@/lib/zip";
 import { checkLogo } from "@/lib/logo";
 import { DEFAULT_BRAND, isHexColor, isLogoSize } from "@/lib/brand-color";
 import { dominantLogoColor } from "@/lib/logo-color";
+import { shrinkLogo } from "@/lib/logo-resize";
 import { getBrand, logoForPdf } from "@/lib/logo-server";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
@@ -87,10 +88,13 @@ export async function uploadLogo(formData: FormData) {
   if ("error" in check) redirect(`/settings?logo=${check.error}`);
   const supabase = await createClient();
   const path = `${ctx.tenant.id}/${randomUUID()}.${check.ext}`;
-  const { error } = await supabase.storage.from("logos").upload(path, file, { contentType: file.type, upsert: false });
+  const original = Buffer.from(await file.arrayBuffer());
+  // Stored shrunk (large images make PDFs heavy and slow); the color is read from the original, which is the most accurate.
+  const stored = await shrinkLogo(original, check.ext === "png" ? "png" : "jpg", 800);
+  const { error } = await supabase.storage.from("logos").upload(path, stored, { contentType: file.type, upsert: false });
   if (error) redirect("/settings?logo=upload");
   // The brand color follows the new logo on its own; it can be changed afterwards in Settings.
-  const color = await dominantLogoColor(Buffer.from(await file.arrayBuffer())).catch(() => null);
+  const color = await dominantLogoColor(original).catch(() => null);
   const { error: linkError } = await supabase.from("tenant_settings").update({ logo_path: path, ...(color ? { brand_color: color } : {}) }).eq("tenant_id", ctx.tenant.id);
   if (linkError) {
     await supabase.storage.from("logos").remove([path]);
