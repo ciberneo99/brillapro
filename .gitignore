@@ -20,3 +20,6 @@ test-results/
 # Real financial statements used for testing stay local
 public/*.csv
 public/invoice template.jpg
+
+# Local reference screenshots and statements (not used by the app)
+public/
