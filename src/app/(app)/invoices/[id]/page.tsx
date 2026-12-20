@@ -11,7 +11,8 @@ import { SheetHeader } from "@/components/invoices/SheetHeader";
 import { todayIso } from "@/lib/calendar";
 import { formatDateOnly } from "@/lib/dates";
 import { fullAddress } from "@/lib/business";
-import { logoUrl } from "@/lib/logo-server";
+import { getBrand, logoUrl } from "@/lib/logo-server";
+import { DEFAULT_BRAND, readableOnWhite, textOn } from "@/lib/brand-color";
 import { centsToMoneyText, formatMoney, quoteNumber } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
@@ -45,6 +46,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const x = inv.totals;
   const today = todayIso(ctx.settings.timezone);
   const open = inv.status === "sent" && x.balance_cents > 0;
+  const brandColor = (await getBrand(ctx.tenant.id)).color ?? DEFAULT_BRAND;
   const company = {
     name: ctx.tenant.name, address: fullAddress(ctx.settings), website: ctx.settings.website, phone: ctx.settings.phone, email: ctx.settings.email, taxId: ctx.settings.tax_id,
     logoUrl: await logoUrl(ctx.settings.logo_path),
@@ -101,7 +103,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
       {editable ? (
         <InvoiceEditor
-          number={num} company={company} customers={customers} currency={cur} dateFormat={fmt} error={sp.error === "invalid"}
+          number={num} brand={brandColor} company={company} customers={customers} currency={cur} dateFormat={fmt} error={sp.error === "invalid"}
           action={saveInvoiceDraft.bind(null, id)}
           initial={{
             customerId: inv.customer_id, customerName: inv.customer_name, customerEmail: inv.customer_email ?? "", customerPhone: customerPhone ?? "", customerCompany: customerCompany ?? "", billingAddress: inv.billing_address ?? "",
@@ -114,7 +116,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <div className="rounded-xl border border-line bg-surface p-5 shadow-card sm:p-8">
           <SheetHeader company={company} alt={te("logoAlt")}>
             <div className="space-y-1 text-sm">
-              <p className="text-3xl font-bold tracking-tight text-primary">{te("invoice")}</p>
+              <p className="text-3xl font-bold tracking-tight" style={{ color: readableOnWhite(brandColor, 3) }}>{te("invoice")}</p>
               <p className="font-semibold">{num}</p>
               <p className="text-muted">{te("date")}: {formatDateOnly(inv.issue_date, fmt)}</p>
               <p className="text-muted">{te("dueDate")}: {formatDateOnly(inv.due_date, fmt)}</p>
@@ -125,7 +127,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             <BillToDetails name={inv.customer_name} company={customerCompany} address={inv.billing_address} email={inv.customer_email} phone={customerPhone} />
           </div>
           <div className="py-6">
-            <div className="hidden grid-cols-[minmax(0,1fr)_5rem_8rem_7rem] gap-2 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-white md:grid">
+            <div className="hidden grid-cols-[minmax(0,1fr)_5rem_8rem_7rem] gap-2 rounded-lg px-3 py-2 text-xs font-semibold md:grid" style={{ backgroundColor: brandColor, color: textOn(brandColor) }}>
               <span>{te("description")}</span><span className="text-right">{te("qty")}</span><span className="text-right">{te("rate")}</span><span className="text-right">{te("amount")}</span>
             </div>
             {inv.lines.length === 0 && <p className="py-3 text-sm text-muted">{t("noLines")}</p>}
@@ -151,7 +153,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
               {inv.tax_rate > 0 && <div className="flex justify-between"><dt className="text-muted">{t("tax")} ({inv.tax_rate}%)</dt><dd>{m(x.tax_cents)}</dd></div>}
               <div className="flex justify-between border-t border-line pt-1.5 font-semibold"><dt>{t("total")}</dt><dd>{m(x.total_cents)}</dd></div>
               <div className="flex justify-between"><dt className="text-muted">{t("paid")}</dt><dd>−{m(x.paid_cents)}</dd></div>
-              <div className="flex justify-between rounded-lg bg-primary px-3 py-2 text-base font-semibold text-white"><dt>{t("balance")}</dt><dd>{m(x.balance_cents)}</dd></div>
+              <div className="flex justify-between rounded-lg px-3 py-2 text-base font-semibold" style={{ backgroundColor: brandColor, color: textOn(brandColor) }}><dt>{t("balance")}</dt><dd>{m(x.balance_cents)}</dd></div>
             </dl>
           </div>
           {inv.payments.length > 0 && (

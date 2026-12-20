@@ -9,6 +9,7 @@ import { reportByKey, reportInPlan } from "@/modules/reports/catalog";
 import { buildRunCtx, periodLabel } from "@/modules/reports/context";
 import { sortByDate } from "@/modules/reports/format";
 import { ReportPdf } from "@/modules/reports/pdf";
+import { getBrand } from "@/lib/logo-server";
 import { parsePeriod } from "@/modules/reports/period";
 import { isMethodCode, runReport } from "@/modules/reports/run";
 
@@ -31,8 +32,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ key: str
 
   const t = await getTranslations("reports");
   const locale = ctx.settings.doc_locale === "es" ? "es" : "en";
+  const brand = await getBrand(ctx.tenant.id);
   const buffer = await renderToBuffer(
     createElement(ReportPdf, {
+      brand: brand.color,
       company: ctx.tenant.name, title: t(`items.${key}.title`), periodLabel: def.ranged ? await periodLabel(ctx, period) : formatDateOnly(today, ctx.settings.date_format),
       generatedOn: formatDateOnly(today, ctx.settings.date_format), result, currency: ctx.settings.currency, dateFormat: ctx.settings.date_format,
       labels: {

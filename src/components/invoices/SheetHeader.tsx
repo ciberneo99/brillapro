@@ -12,7 +12,7 @@ export function SheetHeader({ company, alt, children }: { company: SheetCompany;
           // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL
           <img src={company.logoUrl} alt={alt} className="max-h-24 max-w-full object-contain" />
         ) : (
-          <div aria-hidden className="flex h-20 w-20 items-center justify-center rounded-xl bg-primary text-3xl font-bold text-white">
+          <div aria-hidden className="flex h-20 w-20 items-center justify-center rounded-xl bg-[#1f2937] text-3xl font-bold text-white">
             {company.name.trim().charAt(0).toUpperCase() || "B"}
           </div>
         )}

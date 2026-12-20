@@ -1,4 +1,5 @@
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { DEFAULT_BRAND, readableOnWhite, textOn } from "@/lib/brand-color";
 import { formatCell, isRight } from "./format";
 import type { Col, ReportResult, Row, Tone } from "./run";
 
@@ -38,12 +39,12 @@ const s = StyleSheet.create({
 
 const flex = (c: Col, first: boolean) => (c.wide ? 3.2 : c.kind === "money" ? 1.3 : c.kind === "date" ? 1.2 : c.kind === "int" || c.kind === "pct" ? 0.9 : first ? 2.4 : 1.6);
 
-function Table({ cols, rows, totals, currency, dateFormat }: { cols: Col[]; rows: Row[]; totals?: Row; currency: string; dateFormat: string }) {
+function Table({ cols, rows, totals, currency, dateFormat, brand }: { cols: Col[]; rows: Row[]; totals?: Row; currency: string; dateFormat: string; brand: string }) {
   const cellText = (c: Col, r: Row) => formatCell(c, r[c.key] ?? null, currency, dateFormat);
   const style = (c: Col, i: number) => ({ flex: flex(c, i === 0), textAlign: isRight(c) ? ("right" as const) : ("left" as const), paddingRight: 4 });
   return (
     <View>
-      <View style={s.th} wrap={false}>{cols.map((c, i) => <Text key={c.key} style={[s.thText, style(c, i)]}>{c.label}</Text>)}</View>
+      <View style={[s.th, { backgroundColor: brand, borderColor: brand }]} wrap={false}>{cols.map((c, i) => <Text key={c.key} style={[s.thText, style(c, i), { color: textOn(brand) }]}>{c.label}</Text>)}</View>
       {rows.map((r, i) => (
         <View key={i} style={[s.tr, r._bold ? { fontFamily: "Helvetica-Bold", backgroundColor: "#f3f4f6" } : {}, i % 2 === 1 && !r._bold ? { backgroundColor: "#f9fafb" } : {}]} wrap={false}>
           {cols.map((c, ci) => <Text key={c.key} style={[style(c, ci), c.positive ? { color: GREEN } : {}, c.negative ? { color: RED } : {}, c.wide ? { maxLines: 1, textOverflow: "ellipsis", paddingRight: 10 } : {}]}>{cellText(c, r)}</Text>)}
@@ -56,13 +57,14 @@ function Table({ cols, rows, totals, currency, dateFormat }: { cols: Col[]; rows
 
 /** A report as a printable PDF: company, title and period, three headline figures, a summary table and the detail. */
 export function ReportPdf({
-  company, title, periodLabel, generatedOn, result, currency, dateFormat, labels,
-}: { company: string; title: string; periodLabel: string; generatedOn: string; result: ReportResult; currency: string; dateFormat: string; labels: ReportPdfLabels }) {
+  company, title, periodLabel, generatedOn, result, currency, dateFormat, labels, brand,
+}: { brand?: string | null; company: string; title: string; periodLabel: string; generatedOn: string; result: ReportResult; currency: string; dateFormat: string; labels: ReportPdfLabels }) {
+  const brandColor = brand ?? DEFAULT_BRAND;
   return (
     <Document title={`${title} - ${company}`}>
       <Page size="LETTER" style={s.page}>
         <Text style={s.company}>{company}</Text>
-        <Text style={s.title}>{title}</Text>
+        <Text style={[s.title, { color: readableOnWhite(brandColor, 3), fontFamily: "Helvetica-Bold" }]}>{title}</Text>
         <Text style={s.period}>{labels.period}: {periodLabel}</Text>
         <Text style={s.generated}>{labels.generated} {generatedOn}</Text>
         <View style={s.rule} />
@@ -100,19 +102,19 @@ export function ReportPdf({
         {result.breakdown && result.breakdown.rows.length > 0 && (
           <View>
             <Text style={s.h2}>{result.breakdown.title}</Text>
-            <Table cols={result.breakdown.cols} rows={result.breakdown.rows} currency={currency} dateFormat={dateFormat} />
+            <Table cols={result.breakdown.cols} rows={result.breakdown.rows} currency={currency} dateFormat={dateFormat} brand={brandColor} />
           </View>
         )}
 
         {result.groups ? result.groups.map((g) => (
           <View key={g.label}>
             <Text style={s.h2}>{g.label} ({labels.transactions(g.count)})</Text>
-            <Table cols={result.cols} rows={g.rows} currency={currency} dateFormat={dateFormat} />
+            <Table cols={result.cols} rows={g.rows} currency={currency} dateFormat={dateFormat} brand={brandColor} />
           </View>
         )) : (
           <View>
             <Text style={s.h2}>{result.tableTitle}</Text>
-            <Table cols={result.cols} rows={result.rows} totals={result.totals} currency={currency} dateFormat={dateFormat} />
+            <Table cols={result.cols} rows={result.rows} totals={result.totals} currency={currency} dateFormat={dateFormat} brand={brandColor} />
           </View>
         )}
 

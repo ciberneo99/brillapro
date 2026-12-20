@@ -7,6 +7,7 @@ import { Button, Input, cn } from "@/components/ui";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { computeTotals, moveItem, textToCents, textToQty } from "@/lib/invoice-math";
 import { formatMoney } from "@/lib/money";
+import { DEFAULT_BRAND, readableOnWhite, textOn } from "@/lib/brand-color";
 import { formatMoneyFinal, formatMoneyTyping } from "@/lib/numbers";
 import { CustomerSearch, type CustomerOption } from "./CustomerSearch";
 import { BillToDetails } from "./BillToDetails";
@@ -23,12 +24,13 @@ const ta = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
 /** The invoice as a document: header in three columns, customer search, drag-to-reorder items, live totals. One Save writes everything. */
 export function InvoiceEditor({
-  number, company, customers, initial, currency, dateFormat, action, error,
+  number, company, customers, initial, currency, dateFormat, action, error, brand,
 }: {
-  number: string; company: SheetCompany; customers: CustomerOption[]; initial: EditorInvoice; currency: string; dateFormat: string;
+  brand?: string | null; number: string; company: SheetCompany; customers: CustomerOption[]; initial: EditorInvoice; currency: string; dateFormat: string;
   action: (formData: FormData) => void | Promise<void>; error?: boolean;
 }) {
   const t = useTranslations("invoices.editor");
+  const brandColor = brand ?? DEFAULT_BRAND;
   const initialRows = initial.lines.length ? initial.lines : [{ description: "", quantity: "1", price: "" }];
   const counter = useRef(initialRows.length); // keys for rows added later; read only in event handlers
   const nextKey = () => counter.current++;
@@ -71,7 +73,7 @@ export function InvoiceEditor({
     <form id="invoice-form" action={(fd) => start(() => action(fd))} className="space-y-0 rounded-xl border border-line bg-surface p-5 shadow-card sm:p-8">
       <SheetHeader company={company} alt={t("logoAlt")}>
         <div className="space-y-3">
-          <p className="text-3xl font-bold tracking-tight text-primary">{t("invoice")}</p>
+          <p className="text-3xl font-bold tracking-tight" style={{ color: readableOnWhite(brandColor, 3) }}>{t("invoice")}</p>
           <p className="text-sm"><span className="inline-block rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-semibold text-muted">{t("draft")}</span> <span className="ml-1 font-semibold">{number}</span></p>
           <div className="grid gap-3 text-left">
             <div className="space-y-1"><label htmlFor="issue_date" className="text-xs font-medium text-muted">{t("date")}</label><DatePicker id="issue_date" name="issue_date" defaultValue={initial.issueDate} dateFormat={dateFormat} /></div>
@@ -107,7 +109,7 @@ export function InvoiceEditor({
       {/* Items */}
       <section className="py-6" aria-labelledby="items">
         <h2 id="items" className="sr-only">{t("items")}</h2>
-        <div className="hidden grid-cols-[2rem_minmax(0,1fr)_5rem_8rem_7rem_4.5rem] gap-2 rounded-lg bg-primary px-2 py-2 text-xs font-semibold text-white md:grid">
+        <div className="hidden grid-cols-[2rem_minmax(0,1fr)_5rem_8rem_7rem_4.5rem] gap-2 rounded-lg px-2 py-2 text-xs font-semibold md:grid" style={{ backgroundColor: brandColor, color: textOn(brandColor) }}>
           <span /><span>{t("description")}</span><span className="text-right">{t("qty")}</span><span className="text-right">{t("rate")}</span><span className="text-right">{t("amount")}</span><span />
         </div>
         <ul className="divide-y divide-line">
@@ -172,7 +174,7 @@ export function InvoiceEditor({
               onChange={(e) => setTaxRate(e.target.value.replace(/[^\d.]/g, ""))} /></dd></div>
           {totals.discount > 0 && <div className="flex justify-between"><dt className="text-muted">{t("discount")}</dt><dd>−{m(totals.discount)}</dd></div>}
           {Number(taxRate) > 0 && <div className="flex justify-between"><dt className="text-muted">{t("tax")} ({Number(taxRate)}%)</dt><dd>{m(totals.tax)}</dd></div>}
-          <div className="flex justify-between rounded-lg bg-primary px-3 py-2 text-base font-semibold text-white"><dt>{t("total")}</dt><dd>{m(totals.total)}</dd></div>
+          <div className="flex justify-between rounded-lg px-3 py-2 text-base font-semibold" style={{ backgroundColor: brandColor, color: textOn(brandColor) }}><dt>{t("total")}</dt><dd>{m(totals.total)}</dd></div>
         </dl>
       </section>
 

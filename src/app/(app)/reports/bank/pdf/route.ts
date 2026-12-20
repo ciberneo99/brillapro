@@ -10,6 +10,7 @@ import { getAppContext } from "@/lib/session";
 import { categoryLabels, listBankCategories, listStatements, listTransactions, type TxRow } from "@/modules/bank/queries";
 import { balanceSummary } from "@/modules/bank/summary";
 import { ReportPdf } from "@/modules/reports/pdf";
+import { getBrand } from "@/lib/logo-server";
 import type { ReportResult } from "@/modules/reports/run";
 
 export const runtime = "nodejs";
@@ -91,8 +92,10 @@ export async function GET(req: Request) {
   const period = month
     ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`))
     : t("range.all");
+  const brand = await getBrand(ctx.tenant.id);
   const buffer = await renderToBuffer(
     createElement(ReportPdf, {
+      brand: brand.color,
       company: ctx.tenant.name, title: tb("pdfTitle"), periodLabel: period, generatedOn: formatDateOnly(today, ctx.settings.date_format),
       result, currency: ctx.settings.currency, dateFormat: ctx.settings.date_format,
       labels: { period: t("pdf.period"), generated: t("pdf.generated"), page: locale === "es" ? "Página" : "Page", of: locale === "es" ? "de" : "of", total: "Total", transactions: (n: number) => t("transactionsCount", { count: n }) },

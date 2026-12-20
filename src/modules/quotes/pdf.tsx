@@ -26,13 +26,13 @@ const INK = "#1f2937";
 const MUTED = "#6b7280";
 const LINE = "#d1d5db";
 
-/** Styles depend on the company's brand color (`TEAL` below is that color) and on how big its logo is. */
+/** The company's brand color (`TEAL` below) is used only on the "QUOTE" title, the table header row and the total box; everything else stays neutral. */
 const makeStyles = (TEAL: string, logoBox: { h: number; w: number }) => StyleSheet.create({
   page: { paddingTop: 40, paddingBottom: 50, paddingHorizontal: 44, fontSize: 10, fontFamily: "Helvetica", color: INK },
   row: { flexDirection: "row", justifyContent: "space-between" },
   logo: { maxHeight: logoBox.h, maxWidth: logoBox.w, objectFit: "contain", objectPositionX: 0 },
-  logoBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: TEAL, alignItems: "center", justifyContent: "center" },
-  logoLetter: { color: textOn(TEAL), fontSize: 24, fontFamily: "Helvetica-Bold" },
+  logoBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
+  logoLetter: { color: "#ffffff", fontSize: 24, fontFamily: "Helvetica-Bold" },
   biz: { fontSize: 15, fontFamily: "Helvetica-Bold", marginBottom: 4 },
   muted: { color: MUTED, marginBottom: 2 },
   pill: { alignSelf: "flex-end", borderRadius: 10, paddingVertical: 3, paddingHorizontal: 12, color: "#ffffff", fontSize: 9, fontFamily: "Helvetica-Bold" },

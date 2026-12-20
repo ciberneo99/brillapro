@@ -26,13 +26,13 @@ const INK = "#1f2937";
 const MUTED = "#6b7280";
 const LINE = "#d1d5db";
 
-/** Styles depend on the company's brand color (`TEAL` below is that color) and on how big its logo is. */
+/** The company's brand color (`TEAL` below) is used only on the "INVOICE" title, the table header row and the balance box; everything else stays neutral. */
 const makeStyles = (TEAL: string, logoBox: { h: number; w: number }) => StyleSheet.create({
   page: { paddingTop: 40, paddingBottom: 50, paddingHorizontal: 44, fontSize: 10, fontFamily: "Helvetica", color: INK },
   row: { flexDirection: "row", justifyContent: "space-between" },
   logo: { maxHeight: logoBox.h, maxWidth: logoBox.w, objectFit: "contain", objectPositionX: 0 },
-  logoBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: TEAL, alignItems: "center", justifyContent: "center" },
-  logoLetter: { color: textOn(TEAL), fontSize: 24, fontFamily: "Helvetica-Bold" },
+  logoBox: { width: 48, height: 48, borderRadius: 8, backgroundColor: INK, alignItems: "center", justifyContent: "center" },
+  logoLetter: { color: "#ffffff", fontSize: 24, fontFamily: "Helvetica-Bold" },
   biz: { fontSize: 15, fontFamily: "Helvetica-Bold", marginBottom: 4 },
   muted: { color: MUTED, marginBottom: 2 },
   pill: { alignSelf: "flex-end", borderRadius: 10, paddingVertical: 3, paddingHorizontal: 12, color: "#ffffff", fontSize: 9, fontFamily: "Helvetica-Bold" },
@@ -53,7 +53,7 @@ const makeStyles = (TEAL: string, logoBox: { h: number; w: number }) => StyleShe
   balance: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 7, paddingHorizontal: 8, marginTop: 4, color: "#ffffff", fontFamily: "Helvetica-Bold", fontSize: 11 },
   sectionTitle: { fontSize: 9, fontFamily: "Helvetica-Bold", marginTop: 22, marginBottom: 6 },
   payBox: { backgroundColor: "#f3f4f6", borderRadius: 4, padding: 8 },
-  pay: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderWidth: 1, borderColor: TEAL, borderRadius: 4, backgroundColor: "#ffffff", paddingVertical: 6, paddingHorizontal: 10, marginBottom: 4 },
+  pay: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", borderWidth: 1, borderColor: LINE, borderRadius: 4, backgroundColor: "#ffffff", paddingVertical: 6, paddingHorizontal: 10, marginBottom: 4 },
   stamp: { position: "absolute", top: 176, left: 225, borderWidth: 3, borderRadius: 4, paddingVertical: 4, paddingHorizontal: 12, transform: "rotate(-14deg)", alignItems: "center" },
   stampText: { fontSize: 26, fontFamily: "Helvetica-Bold", letterSpacing: 1 },
   stampDate: { fontSize: 9, fontFamily: "Helvetica-Bold" },
@@ -80,7 +80,7 @@ export function InvoicePdf({
   const color = st === "paid" || st === "partial" ? GREEN : RED;
   const lastPaid = invoice.payments.reduce<string | null>((a, p) => (a && a > p.paid_on ? a : p.paid_on), null);
   const showStamp = st === "paid" || st === "void";
-  const balanceColor = x.balance_cents <= 0 ? GREEN : st === "overdue" ? RED : TEAL;
+  const balanceColor = TEAL; // always the company color, whatever the status (the status pill and stamp carry paid/overdue)
 
   return (
     <Document title={`${quoteNumber(prefix, invoice.number)} - ${business.name}`}>
