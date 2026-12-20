@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
 import { createSchedule } from "@/modules/recurring/actions";
 import { FREQUENCIES } from "@/modules/recurring/module";
+import { parseTime } from "@/lib/time";
 import { JOB_STATUSES, jobSchema } from "./schema";
 
 const raw = (f: FormData) => Object.fromEntries([...f.entries()].filter(([, v]) => typeof v === "string"));
@@ -161,4 +162,26 @@ export async function deleteJob(id: string, scope: string) {
   if (error) redirect(page(id, "?error=delete"));
   const r = (Array.isArray(data) ? data[0] : data) as { deleted?: number; cancelled?: number } | null;
   redirect(`/jobs?deleted=${Number(r?.deleted ?? 0)}&cancelled=${Number(r?.cancelled ?? 0)}`);
+}
+
+export type RescheduleResult = { ok: true } | { ok: false; error: "notAllowed" | "invalid" | "time" | "locked" | "failed" };
+
+/** Calendar drag & drop / quick edit: moves a job to another day and/or changes its start and end time. Staff only; finished jobs stay put. */
+export async function rescheduleJob(id: string, date: string, start: string | null, end: string | null): Promise<RescheduleResult> {
+  const ctx = await requireContext();
+  if (!can(ctx.role, "jobs:write")) return { ok: false, error: "notAllowed" };
+  if (!UUID.test(id) || !/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date))) return { ok: false, error: "invalid" };
+  const s = start ? parseTime(start) : null;
+  const e = end ? parseTime(end) : null;
+  if ((start && !s) || (end && !e)) return { ok: false, error: "invalid" };
+  if (s && e && e <= s) return { ok: false, error: "time" };
+  if (e && !s) return { ok: false, error: "time" };
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from("jobs").select("status").eq("id", id).maybeSingle();
+  if (!cur) return { ok: false, error: "invalid" };
+  if (cur.status === "completed" || cur.status === "cancelled") return { ok: false, error: "locked" };
+  const { data, error } = await supabase.from("jobs").update({ scheduled_date: date, start_time: s, end_time: e }).eq("id", id).select("id");
+  if (error || !data?.length) return { ok: false, error: "failed" };
+  revalidatePath("/calendar"); revalidatePath("/jobs"); revalidatePath(`/jobs/${id}`);
+  return { ok: true };
 }

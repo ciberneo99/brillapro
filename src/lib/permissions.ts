@@ -48,3 +48,6 @@ export function can(role: Role | null | undefined, permission: Permission): bool
 export function isRole(value: unknown): value is Role {
   return typeof value === "string" && (ROLES as readonly string[]).includes(value);
 }
+
+/** Permanent deletions (e.g. a customer) are limited to the owner and admins. Enforced again inside the database function. */
+export const isAdminRole = (role: Role): boolean => role === "owner" || role === "admin";

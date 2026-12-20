@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { ArrowLeft, BedDouble, Bath, CalendarClock, CalendarDays, Home, Mail, MapPin, MoreVertical, Pencil, Phone, Ruler } from "lucide-react";
+import { ArrowLeft, BedDouble, Bath, CalendarClock, CalendarDays, FilePlus2, Home, Mail, MapPin, MoreVertical, Pencil, Phone, Ruler, Briefcase } from "lucide-react";
 import { Alert, Card } from "@/components/ui";
 import { CustomerNotes } from "@/components/notebook/CustomerNotes";
 import { ProfileTabs } from "@/components/customers/ProfileTabs";
@@ -9,11 +9,12 @@ import { Stars } from "@/components/customers/Stars";
 import { StatusBadge } from "@/components/customers/StatusBadge";
 import { getCustomerExtras, getCustomerYtdCents } from "@/modules/customers/list-extras";
 import { todayIso } from "@/lib/calendar";
-import { can } from "@/lib/permissions";
+import { can, isAdminRole } from "@/lib/permissions";
+import { DeleteCustomerButton } from "@/components/customers/DeleteCustomerButton";
 import { mapsUrl } from "@/lib/maps";
 import { formatDateOnly, formatTimestamp } from "@/lib/dates";
 import { requireContext } from "@/lib/session";
-import { changeCustomerStatus, convertCustomer } from "@/modules/customers/actions";
+import { changeCustomerStatus, convertCustomer, deleteCustomer } from "@/modules/customers/actions";
 import { getCustomer, getCustomerEvents, hasDuplicateEmail } from "@/modules/customers/queries";
 import { centsToInput, displayName } from "@/modules/customers/schema";
 import { QuoteStatusBadge } from "@/components/quotes/QuoteStatusBadge";
@@ -21,6 +22,7 @@ import { formatMoney, quoteNumber } from "@/lib/money";
 import { getQuoteSettings, listQuotes } from "@/modules/quotes/queries";
 import { JobStatusBadge } from "@/components/jobs/JobStatusBadge";
 import { listJobs } from "@/modules/jobs/queries";
+import { isRichNote, sanitizeNoteHtml } from "@/lib/note-html";
 import { InvoiceStatusBadge } from "@/components/invoices/InvoiceStatusBadge";
 import { duplicateInvoice } from "@/modules/invoices/actions";
 import { getInvoiceSettings, listInvoices } from "@/modules/invoices/queries";
@@ -51,6 +53,7 @@ export default async function CustomerProfilePage({ params, searchParams }: { pa
     hasDuplicateEmail(id, c.email),
   ]);
   const canWrite = can(ctx.role, "customers:write");
+  const canDelete = isAdminRole(ctx.role);
   const date = (d: string) => formatTimestamp(d, ctx.settings.date_format, ctx.settings.timezone);
   const dash = t("profile.none");
 
@@ -173,12 +176,18 @@ export default async function CustomerProfilePage({ params, searchParams }: { pa
                 </summary>
                 <div className="absolute right-0 z-30 mt-1 w-56 overflow-hidden rounded-lg border border-line bg-surface py-1 shadow-lg">
                   <Link href={`/customers/${id}/edit`} className={menuItem}><Pencil className="h-4 w-4" aria-hidden />{t("profile.edit")}</Link>
+                  {can(ctx.role, "jobs:write") && <Link href={`/jobs/new?customer=${id}`} className={menuItem}><Briefcase className="h-4 w-4" aria-hidden />{t("profile.addJob")}</Link>}
+                  {can(ctx.role, "invoices:write") && <Link href={`/invoices/new?customer=${id}`} className={menuItem}><FilePlus2 className="h-4 w-4" aria-hidden />{t("profile.addInvoice")}</Link>}
                   {c.status === "prospect" && <form action={convertCustomer.bind(null, id)}><button type="submit" className={menuItem}>{t("profile.convert")}</button></form>}
                   {c.status === "active" && <form action={changeCustomerStatus.bind(null, id, "inactive")}><button type="submit" className={menuItem}>{t("profile.markInactive")}</button></form>}
                   {(c.status === "inactive" || c.status === "archived") && (
                     <form action={changeCustomerStatus.bind(null, id, "restore")}><button type="submit" className={menuItem}>{c.status === "archived" ? t("profile.restore") : t("profile.reactivate")}</button></form>
                   )}
-                  {c.status !== "archived" && <form action={changeCustomerStatus.bind(null, id, "archive")}><button type="submit" className={`${menuItem} text-danger`}>{t("profile.archive")}</button></form>}
+                  {canDelete && (
+                    <div className="mt-1 border-t border-line pt-1">
+                      <DeleteCustomerButton name={displayName(c) || t("unnamed")} action={deleteCustomer.bind(null, id)} itemClass={menuItem} />
+                    </div>
+                  )}
                 </div>
               </details>
             )}
@@ -187,6 +196,8 @@ export default async function CustomerProfilePage({ params, searchParams }: { pa
       </header>
 
       {sp.error === "limit" && <Alert>{t("errors.customerLimit")}</Alert>}
+      {sp.error === "hasRecords" && <Alert>{t("profile.deleteHasRecords")}</Alert>}
+      {(sp.error === "deleteFailed" || sp.error === "notAllowed") && <Alert>{t("profile.deleteFailed")}</Alert>}
       {duplicate && <Alert>{t("profile.duplicate")}</Alert>}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -223,7 +234,7 @@ export default async function CustomerProfilePage({ params, searchParams }: { pa
           {hasNotes ? (
             <dl className="space-y-3 text-sm">
               {noteRows.filter(([, v]) => v).map(([label, value]) => (
-                <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt><dd className="whitespace-pre-wrap break-words">{value}</dd></div>
+                <div key={label} className="min-w-0"><dt className="text-xs text-muted">{label}</dt>{isRichNote(value!) ? <dd className="note-prose break-words" dangerouslySetInnerHTML={{ __html: sanitizeNoteHtml(value!) }} /> : <dd className="whitespace-pre-wrap break-words">{value}</dd>}</div>
               ))}
             </dl>
           ) : <p className="text-sm text-muted">{t("profile.noNotes")}</p>}

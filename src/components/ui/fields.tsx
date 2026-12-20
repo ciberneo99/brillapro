@@ -51,14 +51,14 @@ export function GroupedNumberInput({ id, name, defaultValue = "", invalid, requi
 }
 
 /** Multi-line text that raises the first letter of each sentence. */
-export function SmartTextarea({ id, name, defaultValue = "", rows = 3, maxLength }: Base & { rows?: number; maxLength?: number }) {
+export function SmartTextarea({ id, name, defaultValue = "", rows = 3, maxLength, placeholder }: Base & { rows?: number; maxLength?: number; placeholder?: string }) {
   const [value, setValue] = useState(() => finalFormat("sentence", defaultValue));
   return (
     <textarea
-      id={id} name={name} rows={rows} maxLength={maxLength} value={value}
+      id={id} name={name} rows={rows} maxLength={maxLength} placeholder={placeholder} value={value}
       onChange={(e) => setValue(liveFormat("sentence", e.target.value))}
       onBlur={() => setValue((v) => finalFormat("sentence", v))}
-      className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg"
+      className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-fg placeholder:text-muted"
     />
   );
 }

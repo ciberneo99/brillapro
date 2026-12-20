@@ -38,3 +38,10 @@ export function sanitizeNoteHtml(rawInput: string): string {
 
 /** The text a note contains, without formatting (used to reject empty notes). */
 export const noteText = (html: string): string => decode(sanitizeNoteHtml(html).replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+
+/** True when a stored note was written with the rich-text editor (it contains tags). */
+export const isRichNote = (v: string): boolean => /<\/?[a-z][^>]*>/i.test(v);
+
+/** Rich HTML back to plain text, keeping line breaks (used when switching the editor to plain text). */
+export const noteToPlain = (html: string): string =>
+  decode(sanitizeNoteHtml(html).replace(/<br>/g, "\n").replace(/<\/(p|h2|h3|blockquote|li)>/g, "\n").replace(/<[^>]*>/g, "")).replace(/\n{3,}/g, "\n\n").trim();

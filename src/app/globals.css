@@ -227,3 +227,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .bp-saved, .bp-saved-ring, .bp-saved-check { animation: none; stroke-dashoffset: 0; }
 }
+
+/* ───────── Compact forms: shorter controls and labels; 16px text on phones so iOS doesn't zoom on focus. ───────── */
+.bp-compact .h-10 { height: 2.25rem; }
+.bp-compact label.block { font-size: 0.75rem; line-height: 1rem; }
+@media (max-width: 639px) {
+  .bp-compact input:not([type="radio"]):not([type="checkbox"]):not([type="hidden"]),
+  .bp-compact textarea { font-size: 16px; }
+}

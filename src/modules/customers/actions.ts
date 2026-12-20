@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { can } from "@/lib/permissions";
+import { can, isAdminRole } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
 import { customerFormSchema, restoredStatus, type CustomerStatus } from "./schema";
 import { getCustomer } from "./queries";
@@ -83,6 +83,17 @@ export async function changeCustomerStatus(id: string, action: "archive" | "inac
   const { error } = await supabase.from("customers").update({ status: next }).eq("id", id);
   revalidatePath("/customers");
   redirect(`/customers/${id}${error?.message.includes("limit") ? "?error=limit" : ""}`);
+}
+
+/** Permanently deletes a customer (owner/admin only). Refused when the customer has quotes, jobs or invoices: those are archived instead. */
+export async function deleteCustomer(id: string) {
+  const ctx = await requireContext();
+  if (!isAdminRole(ctx.role)) redirect(`/customers/${id}?error=notAllowed`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_customer", { p_id: id });
+  if (error) redirect(`/customers/${id}?error=${error.code === "23503" ? "hasRecords" : "deleteFailed"}`);
+  revalidatePath("/customers");
+  redirect("/customers?deleted=1");
 }
 
 /** "Delete" from the customers list: archives the customer (history is kept) and returns to the same list with a confirmation. */

@@ -27,8 +27,8 @@ export default async function EditCustomerPage({ params }: { params: Promise<{ i
   };
 
   return (
-    <div className="max-w-3xl space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("editTitle")}</h1>
+    <div className="max-w-3xl space-y-3">
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("editTitle")}</h1>
       <CustomerForm currency={ctx.settings.currency} dateFormat={ctx.settings.date_format} action={updateCustomer.bind(null, id)} values={values} cancelHref={`/customers/${id}`} submitLabel={(await getTranslations("common"))("save")} />
     </div>
   );

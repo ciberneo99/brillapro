@@ -24,7 +24,7 @@ import { SavedToast } from "@/components/ui/SavedToast";
 
 export const metadata = { title: "Customers" };
 
-type SP = { q?: string; status?: string; sort?: string; page?: string; type?: string; freq?: string; rating?: string; sqft?: string; removed?: string; removeError?: string };
+type SP = { q?: string; status?: string; sort?: string; page?: string; type?: string; freq?: string; rating?: string; sqft?: string; removed?: string; removeError?: string; deleted?: string };
 
 const addressLine = (c: CustomerRow) => [c.service_address, [c.city, [c.state, c.zip_code].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(", ");
 
@@ -84,6 +84,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <div className="mx-auto min-w-0 max-w-7xl space-y-5">
       <input id="adv-toggle" type="checkbox" defaultChecked={hasAdv} aria-label={t("list.advanced")} className="peer sr-only" />
       {sp.removed && <SavedToast param="removed">{t("list.removed")}</SavedToast>}
+      {sp.deleted && <SavedToast param="deleted">{t("list.deleted")}</SavedToast>}
       {sp.removeError && <Alert>{t("list.removeError")}</Alert>}
       <div className="flex flex-wrap items-center gap-3" style={{ marginTop: 0 }}>
         <LiveSearch defaultValue={q} placeholder={t("searchPlaceholder")} label={t("search")} />

@@ -3,6 +3,7 @@ import { normalizePhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/email";
 import { normalizeAddress, normalizeName, normalizeSentences, normalizeState } from "@/lib/text";
 import { normalizeZip } from "@/lib/zip";
+import { isRichNote, noteText, sanitizeNoteHtml } from "@/lib/note-html";
 
 export const STATUSES = ["prospect", "active", "inactive", "archived"] as const;
 export type CustomerStatus = (typeof STATUSES)[number];
@@ -18,6 +19,15 @@ const address = (max: number) => z.string().trim().max(max).transform((v) => (v 
 const stateField = z.string().trim().max(60).transform((v) => (v === "" ? null : normalizeState(v)));
 /** Free text: first letter of each sentence raised. */
 const sentence = (max: number) => z.string().trim().max(max).transform((v) => (v === "" ? null : normalizeSentences(v)));
+/** Instructions: rich-text HTML is sanitized (only safe tags, no attributes); plain text gets the usual sentence tidy-up. */
+const richOrPlain = (max: number) => z.string().trim().transform((v, ctx) => {
+  if (v === "") return null;
+  if (!isRichNote(v)) return v.length > max ? (ctx.addIssue({ code: "custom", message: "invalid" }), z.NEVER) : normalizeSentences(v);
+  const html = sanitizeNoteHtml(v);
+  if (noteText(html) === "") return null;
+  if (html.length > max) { ctx.addIssue({ code: "custom", message: "invalid" }); return z.NEVER; }
+  return html;
+});
 const zip = z.string().trim().max(20).transform((v, ctx) => {
   const z5 = normalizeZip(v);
   if (z5 === "invalid") {
@@ -109,7 +119,7 @@ const fields = z
     access_instructions: sentence(2000),
     pets: sentence(300),
     special_instructions: sentence(2000),
-    notes: sentence(5000),
+    notes: richOrPlain(5000),
     customer_since: date,
     rating: intOrNull(1, 5),
   })

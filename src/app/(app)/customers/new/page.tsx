@@ -12,8 +12,8 @@ export default async function NewCustomerPage() {
   if (!can(ctx.role, "customers:write")) redirect("/customers");
   const t = await getTranslations("customers");
   return (
-    <div className="max-w-3xl space-y-5">
-      <h1 className="text-2xl font-semibold tracking-tight">{t("newTitle")}</h1>
+    <div className="max-w-3xl space-y-3">
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{t("newTitle")}</h1>
       <CustomerForm currency={ctx.settings.currency} dateFormat={ctx.settings.date_format} action={createCustomer} cancelHref="/customers" submitLabel={t("form.create")} />
     </div>
   );
