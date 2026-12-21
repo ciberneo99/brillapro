@@ -29,7 +29,7 @@ async function guard() {
   return ctx;
 }
 
-export type PreviewRow = ParsedTx & { n: number; categoryId: string | null; duplicate: boolean };
+export type PreviewRow = ParsedTx & { n: number; categoryId: string | null; duplicate: boolean; suggested: boolean };
 export type PreviewResult = { ok: true; fileName: string; rows: PreviewRow[]; summary: StatementSummary } | { ok: false; error: "file" | "type" | "tooBig" | "unreadable" | "empty" | "denied" };
 
 /** Reads a bank statement PDF and returns the transactions found, for review. Nothing is saved yet. */
@@ -63,7 +63,8 @@ export async function previewStatement(formData: FormData): Promise<PreviewResul
     const base = dedupeInput(t, 0);
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
-    return { ...t, n, categoryId: learned[i] ?? suggestCategory(t.description, leaves, t.amountCents > 0), duplicate: false };
+    const guess = learned[i] ?? suggestCategory(t.description, leaves, t.amountCents > 0);
+    return { ...t, n, categoryId: guess, suggested: guess !== null, duplicate: false };
   });
   const keys = rows.map((r) => key(r, r.n));
   const existing = new Set<string>();

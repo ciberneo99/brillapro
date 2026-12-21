@@ -2,7 +2,7 @@
 
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, UploadCloud } from "lucide-react";
+import { FileText, Sparkles, UploadCloud } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, Button, Card, Input, cn } from "@/components/ui";
 import { CategoryPicker, type CategoryChoice } from "./CategoryPicker";
@@ -124,7 +124,8 @@ export function StatementImport({ categories, currency, dateFormat, withdrawalsO
                     <td className="whitespace-nowrap px-3 py-2">{formatDateOnly(r.date, dateFormat)}</td>
                     <td className="px-3 py-2"><ExpandableText text={r.description} />{r.duplicate && <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-xs text-muted">{t("import.already")}</span>}</td>
                     <td className="px-3 py-2">
-                      <CategoryPicker choices={categories} ariaLabel={t("cols.category")} placeholder={t("uncategorized")} className="h-9 min-w-48" value={r.categoryId ?? ""} onChange={(id) => set(i, { categoryId: id || null })} extras={[{ value: "", label: t("uncategorized") }]} />
+                      <CategoryPicker choices={categories} ariaLabel={t("cols.category")} placeholder={t("uncategorized")} className="h-9 min-w-48" value={r.categoryId ?? ""} onChange={(id) => set(i, { categoryId: id || null, suggested: false })} extras={[{ value: "", label: t("uncategorized") }]} />
+                      {r.suggested && r.categoryId && <span className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary"><Sparkles className="h-3 w-3" aria-hidden />{t("import.suggested")}</span>}
                     </td>
                     <td className={cn("whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums", r.amountCents > 0 ? "text-success" : "text-danger")}>{formatMoney(r.amountCents, currency)}</td>
                   </tr>

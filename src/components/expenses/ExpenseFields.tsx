@@ -1,9 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import { CategoryPicker } from "@/components/bank/CategoryPicker";
+import { VendorCategoryFields } from "@/components/expenses/VendorCategoryFields";
 import { Field, Select } from "@/components/ui";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { MoneyInput, SmartTextarea } from "@/components/ui/fields";
-import { SmartTextInput } from "@/components/ui/SmartTextInput";
 import { centsToMoneyText } from "@/lib/money";
 import { methodChoices } from "@/modules/payment-methods/labels";
 import { listPaymentMethods } from "@/modules/payment-methods/queries";
@@ -27,12 +26,10 @@ export async function ExpenseFields({
       <Field label={t("amount")} htmlFor="amount">
         <MoneyInput id="amount" name="amount" required defaultValue={value ? centsToMoneyText(value.amount_cents) : ""} currency={currency} />
       </Field>
-      <Field label={t("category")} htmlFor="category_id">
-        <CategoryPicker name="category_id" defaultValue={value?.category_id ?? ""} choices={categories.map((c) => ({ id: c.id, name: c.name, parent: c.parent }))} placeholder={t("chooseCategory")} ariaLabel={t("category")} />
-      </Field>
-      <Field label={t("vendor")} htmlFor="vendor">
-        <SmartTextInput id="vendor" name="vendor" mode="name" maxLength={120} defaultValue={value?.vendor ?? ""} />
-      </Field>
+      <VendorCategoryFields
+        choices={categories.map((c) => ({ id: c.id, name: c.name, parent: c.parent }))} defaultCategory={value?.category_id ?? ""} defaultVendor={value?.vendor ?? ""}
+        labels={{ category: t("category"), chooseCategory: t("chooseCategory"), vendor: t("vendor"), suggested: t("suggestedCategory") }}
+      />
       <Field label={t("method")} htmlFor="payment_method">
         <Select id="payment_method" name="payment_method" defaultValue={value?.payment_method ?? ""}>
           <option value="">—</option>

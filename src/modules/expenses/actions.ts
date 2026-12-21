@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
 import { todayIso } from "@/lib/calendar";
+import { learnChoices, learnedCategories } from "@/modules/bank/learned";
 import { listCategories } from "./queries";
 import { readReceipt } from "./receipt-ai";
 import { checkReceipt, expenseSchema } from "./schema";
@@ -21,6 +22,21 @@ async function guard() {
 }
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** Remembers which category was picked for a vendor, so the next expense (and bank statement line) from it is sorted the same way. Never blocks saving. */
+async function learnVendor(supabase: Supabase, tenantId: string, vendor: string, to: string, from?: string | null) {
+  if (!vendor.trim() || !to) return;
+  try { await learnChoices(supabase, tenantId, [{ description: vendor, to, from }]); } catch { /* learning is a bonus */ }
+}
+
+/** The category this company chose before for a vendor (typed in the new-expense form), or null. */
+export async function suggestExpenseCategory(vendor: string): Promise<string | null> {
+  const ctx = await requireContext();
+  if (!can(ctx.role, "expenses:write")) return null;
+  const v = String(vendor ?? "").slice(0, 120);
+  if (v.trim().length < 2) return null;
+  try { return (await learnedCategories(await createClient(), [v]))[0] ?? null; } catch { return null; }
+}
 
 /** Uploads a receipt to the private bucket under <company>/<expense>/ and links it. Returns an error code or null. */
 async function storeReceipt(supabase: Supabase, tenantId: string, expenseId: string, file: File, previous?: string | null) {
@@ -56,17 +72,20 @@ export async function createExpense(formData: FormData) {
   const { data, error } = await supabase
     .from("expenses").insert({ ...p.data, tenant_id: ctx.tenant.id, created_by: ctx.userId }).select("id").single();
   if (error || !data) redirect("/expenses/new?error=invalid");
+  await learnVendor(supabase, ctx.tenant.id, p.data.vendor, p.data.category_id);
   const problem = file ? await storeReceipt(supabase, ctx.tenant.id, data.id, file) : null;
   revalidatePath("/expenses");
   redirect(page(data.id, problem ? "?error=upload" : "?saved=1"));
 }
 
 export async function updateExpense(id: string, formData: FormData) {
-  await guard();
+  const ctx = await guard();
   const p = expenseSchema.safeParse(raw(formData));
   if (!p.success) redirect(page(id, "?error=invalid"));
   const supabase = await createClient();
+  const { data: before } = await supabase.from("expenses").select("category_id").eq("id", id).maybeSingle();
   const { data, error } = await supabase.from("expenses").update(p.data).eq("id", id).select("id");
+  if (!error && data?.length && before?.category_id !== p.data.category_id) await learnVendor(supabase, ctx.tenant.id, p.data.vendor, p.data.category_id, before?.category_id);
   revalidatePath("/expenses");
   redirect(page(id, error || !data?.length ? "?error=invalid" : "?saved=1"));
 }

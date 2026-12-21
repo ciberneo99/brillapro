@@ -42,7 +42,7 @@ export function ReceiptScanner({ aiEnabled }: { aiEnabled: boolean }) {
       const s = res.suggestion;
       if (s.vendor) setField("vendor", s.vendor);
       if (s.amount) setField("amount", s.amount);
-      if (s.category_id) setField("category_id", s.category_id);
+      if (s.category_id) window.dispatchEvent(new CustomEvent("bp:set-category", { detail: { id: s.category_id } }));
       if (s.date) window.dispatchEvent(new CustomEvent("bp:set-date", { detail: { name: "expense_date", value: s.date } }));
       const filled = [s.vendor, s.amount, s.date, s.category_id].filter(Boolean).length;
       setMessage(filled > 0 ? { tone: "success", text: t("aiFilled") } : { tone: "danger", text: t("aiNothing") });
