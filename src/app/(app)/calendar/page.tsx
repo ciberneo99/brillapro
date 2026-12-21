@@ -26,7 +26,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const staff = can(ctx.role, "jobs:write");
   const fmt = ctx.settings.date_format;
   const today = todayIso(ctx.settings.timezone);
-  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "month";
+  const view: View = (VIEWS as readonly string[]).includes(sp.view ?? "") ? (sp.view as View) : "week";
   const date = isIsoDate(sp.date) ? sp.date : today;
   const employees = staff ? await listEmployees({ activeOnly: true }) : [];
   const employee = employees.find((e) => e.id === sp.employee)?.id;

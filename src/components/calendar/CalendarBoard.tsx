@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { CustomerLabel } from "@/components/CustomerLabel";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { ExternalLink, MapPin, X } from "lucide-react";
@@ -81,6 +83,7 @@ export function CalendarBoard({
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
+  const router = useRouter();
 
   const latest = useRef({ items, view });
   useEffect(() => { latest.current = { items, view }; }, [items, view]);
@@ -188,6 +191,11 @@ export function CalendarBoard({
   };
 
   const open = (id: string) => { if (!suppressClick.current) setOpenId(id); };
+  /** Left click on an empty spot of the calendar: open the New job form for that day (and time, in the time grid). */
+  const addAt = (e: React.MouseEvent, d: string, startMin?: number) => {
+    if (!canEdit || suppressClick.current || e.button !== 0 || (e.target as HTMLElement).closest("a,button,[data-job]")) return;
+    router.push(`${newJobHref}${d}${startMin != null ? `&start=${startMin}` : ""}`);
+  };
   const eventProps = (j: CalendarJob) => ({
     role: "button" as const, tabIndex: 0, "data-job": j.id,
     onPointerDown: (e: React.PointerEvent) => begin(e, j, "move"),
@@ -222,7 +230,7 @@ export function CalendarBoard({
               const outside = d.slice(0, 7) !== month;
               const target = preview?.kind === "day" && preview.date === d;
               return (
-                <div key={d} data-cell={d} className={cn("min-h-28 border-r border-line p-1.5 last:border-r-0", outside && "bg-surface-2/60", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
+                <div key={d} data-cell={d} onClick={(e) => addAt(e, d)} className={cn(canEdit && "cursor-cell", "min-h-28 border-r border-line p-1.5 last:border-r-0", outside && "bg-surface-2/60", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
                   <div className="flex items-center justify-between">
                     <Link href={dayHrefs[d]} className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs hover:underline", d === today ? "bg-primary font-semibold text-primary-fg" : outside ? "text-muted" : "")}>{Number(d.slice(8))}</Link>
                     {canEdit && <Link href={`${newJobHref}${d}`} className="text-xs text-muted hover:text-primary" aria-label={labels.addJob}>+</Link>}
@@ -232,7 +240,7 @@ export function CalendarBoard({
                       <li key={j.id}>
                         <div {...eventProps(j)} title={`${j.title} · ${j.customer_name}`}
                           className={cn("block truncate rounded px-1.5 py-0.5 text-xs", TONE[j.status] ?? TONE.scheduled, "border-l-2", editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
-                          {j.start_time && <strong>{formatTime(j.start_time)} </strong>}{j.title}
+                          {j.start_time && <strong>{formatTime(j.start_time)} </strong>}{j.customer_company ? <><strong>{j.customer_company}</strong> · </> : null}{j.title}
                         </div>
                       </li>
                     ))}
@@ -268,7 +276,7 @@ export function CalendarBoard({
       return (
         <div key={`p-${j.id}`} {...common} className={cn(common.className, "pointer-events-none z-30 ring-2 ring-primary")}>
           <span className="block font-semibold">{range(s, e)}</span>
-          <span className="block truncate font-semibold">{j.customer_name}</span>
+          <CustomerLabel className="block truncate font-semibold" name={j.customer_name} company={j.customer_company} />
         </div>
       );
     }
@@ -276,7 +284,7 @@ export function CalendarBoard({
       <div key={j.id} {...eventProps(j)} style={common.style} title={`${j.title} · ${j.customer_name}`}
         className={cn(common.className, can ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40", "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary")}>
         <span className="block text-[11px] font-semibold opacity-80">{range(s, e)}</span>
-        <span className="block truncate font-semibold">{j.customer_name}</span>
+        <CustomerLabel className="block truncate font-semibold" name={j.customer_name} company={j.customer_company} />
         {height > 52 && <span className="block truncate opacity-80">{j.title}</span>}
         {can && (
           <span onPointerDown={(e) => begin(e, j, "resize")} aria-hidden className="absolute inset-x-0 bottom-0 flex h-2.5 cursor-ns-resize items-end justify-center">
@@ -305,11 +313,11 @@ export function CalendarBoard({
             const allDay = (byDay.get(d) ?? []).filter((j) => !j.start_time);
             const target = preview?.kind === "day" && preview.date === d;
             return (
-              <div key={d} data-allday={d} className={cn("min-h-8 space-y-1 border-l border-line p-1", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
+              <div key={d} data-allday={d} onClick={(e) => addAt(e, d)} className={cn(canEdit && "cursor-cell", "min-h-8 space-y-1 border-l border-line p-1", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
                 {allDay.map((j) => (
                   <div key={j.id} {...eventProps(j)} title={`${j.title} · ${j.customer_name}`}
                     className={cn("truncate rounded border-l-4 px-1.5 py-0.5 text-xs font-semibold", TONE[j.status] ?? TONE.scheduled, editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
-                    {j.customer_name} · {j.title}
+                    <CustomerLabel name={j.customer_name} company={j.customer_company} /> · {j.title}
                   </div>
                 ))}
               </div>
@@ -328,7 +336,7 @@ export function CalendarBoard({
               const lanes = layoutLanes(timed.map((j) => ({ id: j.id, s: toMin(j.start_time)!, e: Math.max(toMin(j.end_time) ?? toMin(j.start_time)! + DEFAULT_LEN, toMin(j.start_time)! + 30) })));
               const pj = preview?.kind === "grid" && preview.date === d ? items.find((j) => j.id === preview.id) : undefined;
               return (
-                <div key={d} data-col={d} className="relative border-l border-line"
+                <div key={d} data-col={d} onClick={(e) => addAt(e, d, Math.floor(clamp((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60, 0, DAY - SNAP) / SNAP) * SNAP)} className={cn("relative border-l border-line", canEdit && "cursor-cell")}
                   style={{ height: DAY / 60 * HOUR, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent ${HOUR}px)` }}>
                   {timed.map((j) => block(j, lanes.get(j.id) ?? { lane: 0, count: 1 }))}
                   {pj && preview && block(pj, { lane: 0, count: 1 }, preview)}
@@ -357,7 +365,7 @@ export function CalendarBoard({
               <li key={j.id}>
                 <div {...eventProps(j)} className="flex cursor-pointer flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-line p-3 hover:bg-surface-2">
                   <span className="w-32 shrink-0 text-sm font-medium">{j.start_time ? range(toMin(j.start_time)!, toMin(j.end_time)) : labels.allDay}</span>
-                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{j.title}</span><span className="block truncate text-sm text-muted">{j.customer_name}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block truncate font-medium">{j.title}</span><CustomerLabel className="block truncate text-sm text-muted" name={j.customer_name} company={j.customer_company} /></span>
                   <span className={cn("inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium", BADGE[j.status] ?? BADGE.scheduled)}>{labels.status[j.status] ?? j.status}</span>
                 </div>
               </li>
@@ -443,7 +451,7 @@ function JobDetails({
 
         <dl className="space-y-3">
           {row(labels.when, when)}
-          {row(labels.customer, <Link href={`/customers/${job.customer_id}`} className="text-primary hover:underline">{job.customer_name}</Link>)}
+          {row(labels.customer, <Link href={`/customers/${job.customer_id}`} className="text-primary hover:underline"><CustomerLabel name={job.customer_name} company={job.customer_company} /></Link>)}
           {job.address && row(labels.address, <a href={mapsUrl(job.address)} target="_blank" rel="noopener noreferrer" className="inline-flex items-start gap-1 text-primary hover:underline"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{job.address}</a>)}
           {job.price_cents > 0 && row(labels.price, formatMoney(job.price_cents, currency))}
           {job.access_notes && row(labels.access, job.access_notes)}

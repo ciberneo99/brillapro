@@ -6,9 +6,9 @@ export const PAGE_SIZE = 25;
 
 export type JobRow = {
   id: string; title: string; status: string; scheduled_date: string; start_time: string | null; end_time: string | null;
-  customer_name: string; address: string | null; price_cents: number; customer_id: string;
+  customer_name: string; customer_company: string; address: string | null; price_cents: number; customer_id: string;
 };
-const COLS = "id,title,status,scheduled_date,start_time,end_time,customer_name,address,price_cents,customer_id";
+const COLS = "id,title,status,scheduled_date,start_time,end_time,customer_name,customer_company,address,price_cents,customer_id";
 
 export async function listJobs(params: { status?: string; customerId?: string; from?: string; to?: string; page?: number; asc?: boolean }) {
   const supabase = await createClient();
@@ -58,7 +58,7 @@ export async function jobForQuote(quoteId: string): Promise<string | null> {
   return data?.[0]?.id ?? null;
 }
 
-export type CalendarJob = Pick<JobRow, "id" | "title" | "status" | "scheduled_date" | "start_time" | "end_time" | "customer_name" | "customer_id" | "address" | "price_cents"> & { access_notes: string | null; notes: string | null };
+export type CalendarJob = Pick<JobRow, "id" | "title" | "status" | "scheduled_date" | "start_time" | "end_time" | "customer_name" | "customer_company" | "customer_id" | "address" | "price_cents"> & { access_notes: string | null; notes: string | null };
 
 /** Jobs between two dates (inclusive) for the calendar; optional employee filter (staff only in practice). */
 export async function jobsInRange(from: string, to: string, employeeId?: string, showCancelled = false): Promise<CalendarJob[]> {
@@ -70,7 +70,7 @@ export async function jobsInRange(from: string, to: string, employeeId?: string,
     if (ids.length === 0) return [];
   }
   let q = supabase
-    .from("jobs").select("id,title,status,scheduled_date,start_time,end_time,customer_name,customer_id,address,price_cents,access_notes,notes")
+    .from("jobs").select("id,title,status,scheduled_date,start_time,end_time,customer_name,customer_company,customer_id,address,price_cents,access_notes,notes")
     .gte("scheduled_date", from).lte("scheduled_date", to)
     .order("scheduled_date").order("start_time", { nullsFirst: false }).limit(2000);
   if (!showCancelled) q = q.neq("status", "cancelled");

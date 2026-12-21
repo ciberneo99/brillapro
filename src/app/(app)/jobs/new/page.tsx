@@ -14,7 +14,7 @@ import { listServiceTypes } from "@/modules/services/queries";
 
 export const metadata = { title: "New job" };
 
-export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ customer?: string; error?: string; date?: string }> }) {
+export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ customer?: string; error?: string; date?: string; start?: string }> }) {
   const ctx = await requireContext();
   if (!can(ctx.role, "jobs:write")) redirect("/jobs");
   const sp = await searchParams;
@@ -39,6 +39,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
           services={services.filter((s) => s.is_active).map((s) => ({ id: s.id, name: s.name }))}
           employees={employees.map((e) => ({ id: e.id, full_name: e.full_name }))}
           initialDate={isIsoDate(sp.date) ? sp.date : undefined}
+          initialStart={/^\d{1,4}$/.test(sp.start ?? "") && Number(sp.start) < 1440 ? Number(sp.start) : undefined}
           dateFormat={ctx.settings.date_format}
           currency={ctx.settings.currency}
         />

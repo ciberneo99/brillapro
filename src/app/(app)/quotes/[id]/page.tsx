@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { Alert, Button, Card, Field } from "@/components/ui";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { BillToDetails } from "@/components/invoices/BillToDetails";
+import { CustomerLabel } from "@/components/CustomerLabel";
 import { SheetHeader } from "@/components/invoices/SheetHeader";
 import { QuoteEditor } from "@/components/quotes/QuoteEditor";
 import { QuoteStatusBadge } from "@/components/quotes/QuoteStatusBadge";
@@ -84,7 +85,7 @@ export default async function QuotePage({ params, searchParams }: { params: Prom
             {num} <QuoteStatusBadge status={q.display_status} />
           </h1>
           <p className="mt-1 text-sm text-muted">
-            <Link href={`/customers/${q.customer_id}`} className="text-primary hover:underline">{name}</Link>
+            <Link href={`/customers/${q.customer_id}`} className="text-primary hover:underline"><CustomerLabel name={name} company={c.company_name} /></Link>
             {q.serviceName ? ` · ${q.serviceName}` : ""} · {t("expires")} {formatDateOnly(q.expires_on, fmt)}
           </p>
         </div>

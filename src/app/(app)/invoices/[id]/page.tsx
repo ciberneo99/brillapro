@@ -5,6 +5,7 @@ import { Alert } from "@/components/ui";
 import { InvoiceEditor } from "@/components/invoices/InvoiceEditor";
 import { InvoiceStatusBadge } from "@/components/invoices/InvoiceStatusBadge";
 import { BillToDetails } from "@/components/invoices/BillToDetails";
+import { CustomerLabel } from "@/components/CustomerLabel";
 import { InvoiceToolbar } from "@/components/invoices/InvoiceToolbar";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { SheetHeader } from "@/components/invoices/SheetHeader";
@@ -79,7 +80,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
         <div>
           <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">{num} <InvoiceStatusBadge status={inv.display_status} /></h1>
           <p className="mt-1 text-sm text-muted">
-            <Link href={`/customers/${inv.customer_id}`} className="text-primary hover:underline">{inv.customer_name}</Link>
+            <Link href={`/customers/${inv.customer_id}`} className="text-primary hover:underline"><CustomerLabel name={inv.customer_name} company={customerCompany} /></Link>
             {" · "}{t("due")} {formatDateOnly(inv.due_date, fmt)}
             {inv.job_id && can(ctx.role, "jobs:read") && <> · <Link href={`/jobs/${inv.job_id}`} className="text-primary hover:underline">{t("fromJob")}</Link></>}
           </p>

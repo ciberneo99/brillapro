@@ -57,10 +57,10 @@ const mins = (v: string | null) => (v ? Number(v.slice(0, 2)) * 60 + Number(v.sl
  * frequency, one assigned person and status. Repeating jobs become a recurring schedule on the server.
  */
 export function NewJobForm({
-  action, customers, initialCustomerId, services, employees, initialDate, dateFormat, currency,
+  action, customers, initialCustomerId, services, employees, initialDate, initialStart, dateFormat, currency,
 }: {
   action: (formData: FormData) => Promise<void>; customers: CustomerOption[]; initialCustomerId?: string;
-  services: { id: string; name: string }[]; employees: { id: string; full_name: string }[]; initialDate?: string; dateFormat: string; currency: string;
+  services: { id: string; name: string }[]; employees: { id: string; full_name: string }[]; initialDate?: string; initialStart?: number; dateFormat: string; currency: string;
 }) {
   const t = useTranslations("jobs.form");
   const ts = useTranslations("jobs.status");
@@ -69,7 +69,7 @@ export function NewJobForm({
   const [status, setStatus] = useState<(typeof STATUSES)[number]["id"]>("scheduled");
   const [frequency, setFrequency] = useState("none");
   const [date, setDate] = useState(initialDate ?? "");
-  const [start, setStart] = useState<number | null>(null);
+  const [start, setStart] = useState<number | null>(initialStart ?? null);
   const [duration, setDuration] = useState<number | null>(120);
   const [custom, setCustom] = useState("");
   const [dayAll, setDay] = useState<DayJob[]>([]);
