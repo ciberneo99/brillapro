@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CustomerLabel } from "@/components/CustomerLabel";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, MapPin, X } from "lucide-react";
+import { Check, ExternalLink, MapPin, X } from "lucide-react";
 import { Button, Card, cn } from "@/components/ui";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { TimeBox } from "@/components/ui/TimeRange";
@@ -15,12 +15,17 @@ import { formatMoney } from "@/lib/money";
 import { formatTime } from "@/lib/time";
 import { rescheduleJob } from "@/modules/jobs/actions";
 import type { CalendarJob } from "@/modules/jobs/queries";
+import { createCalendarTask, toggleCalendarTask } from "@/modules/notebook/actions";
+import type { CalendarTask } from "@/modules/notebook/queries";
 
 export type CalendarLabels = {
   allDay: string; more: string; noJobsDay: string; noJobsAgenda: string; addJob: string; today: string; openJob: string;
   customer: string; when: string; address: string; price: string; access: string; notes: string; reschedule: string;
   date: string; start: string; end: string; save: string; close: string; dragHint: string; noTime: string;
   moveFailed: string; moveTime: string; moveLocked: string; status: Record<string, string>;
+  addTitle: string; addChoose: string; newJob: string; newJobHint: string; newTask: string; newTaskHint: string; taskTitle: string;
+  taskTitlePlaceholder: string; taskNotes: string; taskDate: string; taskPriority: string; priorityLow: string; priorityNormal: string;
+  priorityHigh: string; taskSave: string; taskBack: string; taskFailed: string; taskToggle: string; taskLabel: string;
 };
 
 type Mode = "move" | "resize";
@@ -75,15 +80,19 @@ function layoutLanes(list: { id: string; s: number; e: number }[]) {
 }
 
 export function CalendarBoard({
-  view, date, today, locale, weeks, jobs, canEdit, dayHrefs, newJobHref, currency, dateFormat, labels,
+  view, date, today, locale, weeks, jobs, tasks, canTask, canEdit, dayHrefs, newJobHref, currency, dateFormat, labels,
 }: {
   view: "month" | "week" | "day" | "agenda"; date: string; today: string; locale: string; weeks: string[][]; jobs: CalendarJob[];
-  canEdit: boolean; dayHrefs: Record<string, string>; newJobHref: string; currency: string; dateFormat: string; labels: CalendarLabels;
+  tasks: CalendarTask[]; canTask: boolean; canEdit: boolean; dayHrefs: Record<string, string>; newJobHref: string; currency: string; dateFormat: string; labels: CalendarLabels;
 }) {
   const [items, setItems] = useState(jobs);
   // Fresh data from the server replaces the local (optimistic) copy.
   const [seen, setSeen] = useState(jobs);
   if (seen !== jobs) { setSeen(jobs); setItems(jobs); }
+  const [taskItems, setTaskItems] = useState(tasks);
+  const [seenTasks, setSeenTasks] = useState(tasks);
+  if (seenTasks !== tasks) { setSeenTasks(tasks); setTaskItems(tasks); }
+  const [adding, setAdding] = useState<{ date: string; start?: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,11 +207,40 @@ export function CalendarBoard({
   };
 
   const open = (id: string) => { if (!suppressClick.current) setOpenId(id); };
-  /** Left click on an empty spot of the calendar: open the New job form for that day (and time, in the time grid). */
-  const addAt = (e: React.MouseEvent, d: string, startMin?: number) => {
-    if (!canEdit || suppressClick.current || e.button !== 0 || (e.target as HTMLElement).closest("a,button,[data-job]")) return;
-    router.push(`${newJobHref}${d}${startMin != null ? `&start=${startMin}` : ""}`);
+  const jobHref = (d: string, startMin?: number) => `${newJobHref}${d}${startMin != null ? `&start=${startMin}` : ""}`;
+  /** Add something on a day (and time): a job, a task, or both options in a small window when the user may create either. */
+  const startAdd = (d: string, startMin?: number) => {
+    if (canTask) setAdding({ date: d, start: startMin });
+    else if (canEdit) router.push(jobHref(d, startMin));
   };
+  /** Left click on an empty spot of the calendar. */
+  const addAt = (e: React.MouseEvent, d: string, startMin?: number) => {
+    if (!(canEdit || canTask) || suppressClick.current || e.button !== 0 || (e.target as HTMLElement).closest("a,button,[data-job]")) return;
+    startAdd(d, startMin);
+  };
+  const toggleTask = (t: CalendarTask) => {
+    setTaskItems((cur) => cur.map((x) => (x.id === t.id ? { ...x, is_done: !t.is_done } : x)));
+    startTransition(async () => {
+      const r = await toggleCalendarTask(t.id, !t.is_done);
+      if (!r.ok) { setTaskItems((cur) => cur.map((x) => (x.id === t.id ? t : x))); setError(labels.moveFailed); }
+    });
+  };
+  const taskChip = (t: CalendarTask) => (
+    <div key={t.id} title={t.notes ? `${t.title} · ${t.notes}` : t.title}
+      className={cn("flex items-center gap-1 rounded border-2 border-task bg-task-soft px-1 py-0.5 text-xs text-fg", t.is_done && "text-muted opacity-75")}>
+      <button type="button" disabled={!canTask} onClick={() => toggleTask(t)} aria-label={`${labels.taskToggle}: ${t.title}`} aria-pressed={t.is_done}
+        className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded border", t.is_done ? "border-success bg-success text-primary-fg" : "border-line hover:border-primary")}>
+        {t.is_done && <Check className="h-3 w-3" aria-hidden />}
+      </button>
+      <span aria-hidden className={cn("h-2 w-2 shrink-0 rounded-full", t.priority === "high" ? "bg-danger" : t.priority === "low" ? "bg-muted" : "bg-warning")} />
+      <span className={cn("min-w-0 flex-1 truncate", t.is_done && "line-through")}>{t.title}</span>
+    </div>
+  );
+  const tasksByDay = useMemo(() => {
+    const m = new Map<string, CalendarTask[]>();
+    for (const t of taskItems) m.set(t.due_date, [...(m.get(t.due_date) ?? []), t]);
+    return m;
+  }, [taskItems]);
   const eventProps = (j: CalendarJob) => ({
     role: "button" as const, tabIndex: 0, "data-job": j.id,
     onPointerDown: (e: React.PointerEvent) => begin(e, j, "move"),
@@ -237,10 +275,10 @@ export function CalendarBoard({
               const outside = d.slice(0, 7) !== month;
               const target = preview?.kind === "day" && preview.date === d;
               return (
-                <div key={d} data-cell={d} onClick={(e) => addAt(e, d)} className={cn(canEdit && "cursor-cell", "min-h-28 border-r border-line p-1.5 last:border-r-0", outside && "bg-surface-2/60", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
+                <div key={d} data-cell={d} onClick={(e) => addAt(e, d)} className={cn((canEdit || canTask) && "cursor-cell", "min-h-28 border-r border-line p-1.5 last:border-r-0", outside && "bg-surface-2/60", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
                   <div className="flex items-center justify-between">
                     <Link href={dayHrefs[d]} className={cn("flex h-6 min-w-6 items-center justify-center rounded-full px-1 text-xs hover:underline", d === today ? "bg-primary font-semibold text-primary-fg" : outside ? "text-muted" : "")}>{Number(d.slice(8))}</Link>
-                    {canEdit && <Link href={`${newJobHref}${d}`} className="text-xs text-muted hover:text-primary" aria-label={labels.addJob}>+</Link>}
+                    {(canEdit || canTask) && <button type="button" onClick={() => startAdd(d)} className="text-xs text-muted hover:text-primary" aria-label={labels.addJob}>+</button>}
                   </div>
                   <ul className="mt-1 space-y-1">
                     {list.slice(0, 3).map((j) => (
@@ -251,6 +289,7 @@ export function CalendarBoard({
                         </div>
                       </li>
                     ))}
+                    {(tasksByDay.get(d) ?? []).slice(0, 2).map((t) => taskChip(t))}
                     {list.length > 3 && <li><Link href={dayHrefs[d]} className="px-1.5 text-xs text-muted hover:text-primary">{labels.more.replace("{count}", String(list.length - 3))}</Link></li>}
                   </ul>
                 </div>
@@ -320,13 +359,14 @@ export function CalendarBoard({
             const allDay = (byDay.get(d) ?? []).filter((j) => !j.start_time);
             const target = preview?.kind === "day" && preview.date === d;
             return (
-              <div key={d} data-allday={d} onClick={(e) => addAt(e, d)} className={cn(canEdit && "cursor-cell", "min-h-8 space-y-1 border-l border-line p-1", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
+              <div key={d} data-allday={d} onClick={(e) => addAt(e, d)} className={cn((canEdit || canTask) && "cursor-cell", "min-h-8 space-y-1 border-l border-line p-1", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
                 {allDay.map((j) => (
                   <div key={j.id} {...eventProps(j)} title={`${j.title} · ${j.customer_name}`}
                     className={cn("truncate rounded border-l-4 px-1.5 py-0.5 text-xs font-semibold", tone(j), editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
                     <CustomerLabel name={j.customer_name} company={j.customer_company} /> · {j.title}
                   </div>
                 ))}
+                {(tasksByDay.get(d) ?? []).map((t) => taskChip(t))}
               </div>
             );
           })}
@@ -343,7 +383,7 @@ export function CalendarBoard({
               const lanes = layoutLanes(timed.map((j) => ({ id: j.id, s: toMin(j.start_time)!, e: Math.max(toMin(j.end_time) ?? toMin(j.start_time)! + DEFAULT_LEN, toMin(j.start_time)! + 30) })));
               const pj = preview?.kind === "grid" && preview.date === d ? items.find((j) => j.id === preview.id) : undefined;
               return (
-                <div key={d} data-col={d} onClick={(e) => addAt(e, d, Math.floor(clamp((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60 + FIRST, FIRST, LAST - SNAP) / SNAP) * SNAP)} className={cn("relative overflow-hidden border-l border-line", canEdit && "cursor-cell")}
+                <div key={d} data-col={d} onClick={(e) => addAt(e, d, Math.floor(clamp((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60 + FIRST, FIRST, LAST - SNAP) / SNAP) * SNAP)} className={cn("relative overflow-hidden border-l border-line", (canEdit || canTask) && "cursor-cell")}
                   style={{ height: SPAN / 60 * HOUR, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent ${HOUR}px)` }}>
                   {timed.map((j) => block(j, lanes.get(j.id) ?? { lane: 0, count: 1 }))}
                   {pj && preview && block(pj, { lane: 0, count: 1 }, preview)}
@@ -357,10 +397,10 @@ export function CalendarBoard({
   );
 
   /* ───────── Agenda ───────── */
-  const agendaDays = [...byDay.entries()].sort(([a], [b]) => a.localeCompare(b));
+  const agendaDays = [...new Set([...byDay.keys(), ...tasksByDay.keys()])].sort().map((d) => [d, byDay.get(d) ?? []] as [string, CalendarJob[]]);
   const agendaView = (
     <div className="space-y-4">
-      {items.length === 0 && <Card className="text-center text-sm text-muted">{labels.noJobsAgenda}</Card>}
+      {agendaDays.length === 0 && <Card className="text-center text-sm text-muted">{labels.noJobsAgenda}</Card>}
       {agendaDays.map(([d, list]) => (
         <Card key={d} accent={d === today ? "green" : "blue"} className="space-y-2">
           <h2 className="flex items-center justify-between text-base font-semibold capitalize">
@@ -377,6 +417,7 @@ export function CalendarBoard({
                 </div>
               </li>
             ))}
+            {(tasksByDay.get(d) ?? []).map((t) => <li key={t.id}>{taskChip(t)}</li>)}
           </ul>
         </Card>
       ))}
@@ -403,6 +444,14 @@ export function CalendarBoard({
         <div className="pointer-events-none fixed z-50 max-w-48 truncate rounded-md border border-primary bg-surface px-2 py-1 text-xs font-medium text-fg shadow-lg" style={{ left: preview.x + 12, top: preview.y + 12 }}>
           {preview.title}
         </div>
+      )}
+
+      {adding && (
+        <AddDialog
+          key={`${adding.date}-${adding.start ?? ""}`} at={adding} labels={labels} dateFormat={dateFormat} canJob={canEdit}
+          onClose={() => setAdding(null)} onJob={() => { router.push(jobHref(adding.date, adding.start)); setAdding(null); }}
+          onSaved={() => { setAdding(null); router.refresh(); }}
+        />
       )}
 
       {current && (
@@ -490,6 +539,82 @@ function JobDetails({
         <Link href={`/jobs/${job.id}`} className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-line bg-surface text-sm font-medium hover:border-primary hover:bg-primary-soft">
           <ExternalLink className="h-4 w-4" aria-hidden />{labels.openJob}
         </Link>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}
+
+/** "Add to calendar" window: pick a job (goes to the New job form) or a task (a short form, saved right here). */
+function AddDialog({
+  at, labels, dateFormat, canJob, onClose, onJob, onSaved,
+}: {
+  at: { date: string; start?: number }; labels: CalendarLabels; dateFormat: string; canJob: boolean;
+  onClose: () => void; onJob: () => void; onSaved: () => void;
+}) {
+  const [step, setStep] = useState<"choose" | "task">(canJob ? "choose" : "task");
+  const [title, setTitle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [date, setDate] = useState(at.date);
+  const [priority, setPriority] = useState<"low" | "normal" | "high">("normal");
+  const [err, setErr] = useState(false);
+  const [pending, startSave] = useTransition();
+  const field = "h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-fg focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30";
+
+  const save = () => {
+    if (!title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { setErr(true); return; }
+    setErr(false);
+    startSave(async () => {
+      const r = await createCalendarTask({ title, notes, due_date: date, priority });
+      if (r.ok) onSaved(); else setErr(true);
+    });
+  };
+  const prios = [["low", labels.priorityLow], ["normal", labels.priorityNormal], ["high", labels.priorityHigh]] as const;
+
+  return createPortal(
+    <dialog
+      ref={(el) => { if (el && !el.open) el.showModal(); }} onClose={onClose}
+      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }} aria-labelledby="add-title"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(26rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-fg shadow-xl backdrop:bg-black/40"
+    >
+      <div className="space-y-4 p-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id="add-title" className="text-lg font-semibold">{step === "choose" ? labels.addTitle : labels.newTask}</h2>
+          <button type="button" onClick={onClose} aria-label={labels.close} className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-fg"><X className="h-5 w-5" aria-hidden /></button>
+        </div>
+
+        {step === "choose" ? (
+          <div className="space-y-2">
+            <p className="text-sm text-muted">{labels.addChoose}</p>
+            <button type="button" onClick={onJob} className="block w-full rounded-xl border border-line p-3 text-left hover:border-primary hover:bg-primary-soft">
+              <span className="block font-semibold">{labels.newJob}</span><span className="block text-sm text-muted">{labels.newJobHint}</span>
+            </button>
+            <button type="button" onClick={() => setStep("task")} className="block w-full rounded-xl border border-line p-3 text-left hover:border-primary hover:bg-primary-soft">
+              <span className="block font-semibold">{labels.newTask}</span><span className="block text-sm text-muted">{labels.newTaskHint}</span>
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="space-y-1"><label htmlFor="cal-task-title" className="text-xs font-medium">{labels.taskTitle}</label>
+              <input id="cal-task-title" autoFocus value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} placeholder={labels.taskTitlePlaceholder} className={field} /></div>
+            <div className="space-y-1"><label htmlFor="cal-task-notes" className="text-xs font-medium">{labels.taskNotes}</label>
+              <input id="cal-task-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} className={field} /></div>
+            <div className="space-y-1"><label htmlFor="cal-task-date" className="text-xs font-medium">{labels.taskDate}</label>
+              <DatePicker id="cal-task-date" name="due_date" defaultValue={date} dateFormat={dateFormat} onChange={setDate} /></div>
+            <div className="space-y-1"><span className="text-xs font-medium">{labels.taskPriority}</span>
+              <div className="grid grid-cols-3 gap-2">
+                {prios.map(([k, label]) => (
+                  <button key={k} type="button" aria-pressed={priority === k} onClick={() => setPriority(k)}
+                    className={cn("h-9 rounded-lg border text-sm font-medium", priority === k ? "border-primary bg-primary-soft text-primary" : "border-line hover:bg-surface-2")}>{label}</button>
+                ))}
+              </div></div>
+            {err && <p role="alert" className="text-sm text-danger">{labels.taskFailed}</p>}
+            <div className="flex gap-2">
+              {canJob && <Button type="button" variant="secondary" onClick={() => setStep("choose")}>{labels.taskBack}</Button>}
+              <Button type="button" onClick={save} disabled={pending} className="flex-1">{labels.taskSave}</Button>
+            </div>
+          </div>
+        )}
       </div>
     </dialog>,
     document.body,

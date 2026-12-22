@@ -116,6 +116,29 @@ export async function createTask(formData: FormData) {
   redirect(`/notebook/tasks${error ? "?error=invalid" : ""}`);
 }
 
+/** Calendar "add task": same rules as createTask, but answers instead of redirecting so the calendar stays where it is. */
+export async function createCalendarTask(input: { title: string; notes?: string; due_date: string; priority?: string }): Promise<{ ok: boolean }> {
+  const ctx = await requireContext();
+  if (!can(ctx.role, "notebook:write")) return { ok: false };
+  const p = taskSchema.safeParse({ title: input.title, notes: input.notes ?? "", due_date: input.due_date, assigned_to: "", priority: input.priority });
+  if (!p.success || !p.data.due_date) return { ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase.from("tasks").insert({ ...p.data, tenant_id: ctx.tenant.id, created_by: ctx.userId });
+  revalidatePath("/calendar");
+  revalidatePath("/notebook/tasks");
+  return { ok: !error };
+}
+
+export async function toggleCalendarTask(id: string, done: boolean): Promise<{ ok: boolean }> {
+  const ctx = await requireContext();
+  if (!can(ctx.role, "notebook:write") || !UUID.test(id)) return { ok: false };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_task_done", { p_task: id, p_done: done });
+  revalidatePath("/calendar");
+  revalidatePath("/notebook/tasks");
+  return { ok: !error };
+}
+
 export async function setTaskPriority(id: string, priority: string) {
   await member();
   const p = z.enum(["low", "normal", "high"]).safeParse(priority);

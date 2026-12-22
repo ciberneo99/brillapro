@@ -85,3 +85,13 @@ export async function listCustomerNotes(customerId: string): Promise<{ id: strin
   const { data } = await supabase.from("user_notes").select("id,body,created_at").eq("customer_id", customerId).order("created_at", { ascending: false }).limit(50);
   return data ?? [];
 }
+
+export type CalendarTask = { id: string; title: string; notes: string | null; due_date: string; is_done: boolean; priority: "low" | "normal" | "high" };
+/** Tasks with a due date inside [from, to], for the calendar (RLS decides which ones this user can see). */
+export async function tasksInRange(from: string, to: string): Promise<CalendarTask[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("tasks").select("id,title,notes,due_date,is_done,priority")
+    .gte("due_date", from).lte("due_date", to).order("due_date").order("created_at").limit(500);
+  return (data ?? []) as CalendarTask[];
+}

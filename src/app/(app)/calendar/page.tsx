@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Select, cn } from "@/components/ui";
+import { tasksInRange } from "@/modules/notebook/queries";
 import { CalendarBoard, type CalendarLabels } from "@/components/calendar/CalendarBoard";
 import { addDays, addMonths, isIsoDate, monthGrid, startOfWeek, todayIso, weekDays } from "@/lib/calendar";
 import { formatDateOnly } from "@/lib/dates";
@@ -36,6 +37,8 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const to = view === "day" ? date : view === "agenda" ? addDays(date, AGENDA_DAYS - 1) : weeks.at(-1)!.at(-1)!;
   const showCancelled = sp.cancelled === "1";
   const jobs = await jobsInRange(from, to, employee, showCancelled);
+  const canTask = can(ctx.role, "notebook:write");
+  const tasks = can(ctx.role, "notebook:read") ? await tasksInRange(from, to) : [];
 
   const href = (o: { view?: string; date?: string }) => {
     const p = new URLSearchParams({ view: o.view ?? view, date: o.date ?? date });
@@ -51,6 +54,10 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
     allDay: t("allDay"), more: t("more", { count: "{count}" }), noJobsDay: t("noJobsDay"), noJobsAgenda: t("noJobsAgenda", { days: AGENDA_DAYS }), addJob: t("addJob"),
     today: t("today"), openJob: t("openJob"), customer: t("detailsCustomer"), when: t("detailsWhen"), address: t("detailsAddress"), price: t("detailsPrice"),
     access: t("detailsAccess"), notes: t("detailsNotes"), reschedule: t("reschedule"), date: tj("date"), start: tj("start"), end: tj("end"), save: t("saveTime"),
+    addTitle: t("addTitle"), addChoose: t("addChoose"), newJob: t("newJob"), newJobHint: t("newJobHint"), newTask: t("newTask"), newTaskHint: t("newTaskHint"),
+    taskTitle: t("taskTitle"), taskTitlePlaceholder: t("taskTitlePlaceholder"), taskNotes: t("taskNotes"), taskDate: t("taskDate"), taskPriority: t("taskPriority"),
+    priorityLow: t("priorityLow"), priorityNormal: t("priorityNormal"), priorityHigh: t("priorityHigh"), taskSave: t("taskSave"), taskBack: t("taskBack"),
+    taskFailed: t("taskFailed"), taskToggle: t("taskToggle"), taskLabel: t("taskLabel"),
     close: t("close"), dragHint: t("dragHint"), noTime: t("noTime"), moveFailed: t("moveFailed"), moveTime: t("moveTime"), moveLocked: t("moveLocked"),
     status: Object.fromEntries(["scheduled", "in_progress", "completed", "cancelled"].map((k) => [k, tj(`status.${k}`)])),
   };
@@ -104,7 +111,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <CalendarBoard
-        view={view} date={date} today={today} locale={locale} weeks={view === "day" ? [[date]] : weeks} jobs={jobs} canEdit={staff}
+        view={view} date={date} today={today} locale={locale} weeks={view === "day" ? [[date]] : weeks} jobs={jobs} tasks={tasks} canTask={canTask} canEdit={staff}
         dayHrefs={dayHrefs} newJobHref="/jobs/new?date=" currency={ctx.settings.currency} dateFormat={fmt} labels={labels}
       />
     </div>
