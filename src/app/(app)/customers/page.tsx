@@ -189,7 +189,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
               <thead className="bg-surface-2 text-xs text-muted">
                 <tr>
                   {(["name", "contact", "property", "time", "status", "frequency", "rating", "outstanding", "actions"] as const).map((k) => (
-                    <th key={k} scope="col" className={cn("px-2.5 py-3 font-semibold whitespace-nowrap", k === "actions" && "text-right")}>{t(`columns.${k}`)}</th>
+                    <th key={k} scope="col" className={cn("px-2 py-2 font-semibold whitespace-nowrap", k === "actions" && "text-right")}>{t(`columns.${k}`)}</th>
                   ))}
                 </tr>
               </thead>
@@ -199,28 +199,28 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                   const addr = addressLine(c);
                   return (
                     <ClickableRow key={c.id} href={`/customers/${c.id}`} className="align-top hover:bg-surface-2/60">
-                      <td className="min-w-48 max-w-72 px-2.5 py-4">
+                      <td className="min-w-48 max-w-72 px-2 py-1.5">
                         <Link href={`/customers/${c.id}`} className="text-base font-semibold hover:text-primary">{displayName(c) || t("unnamed")}</Link>
                         {c.company_name && displayName(c) !== c.company_name && <p className="text-xs text-muted">{c.company_name}</p>}
-                        {addr && <a href={mapsUrl(addr)} target="_blank" rel="noopener noreferrer" title={t("list.openMap")} className="mt-1 flex gap-1 text-xs text-primary hover:underline"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{addr}<span className="sr-only"> ({t("list.openMap")})</span></a>}
+                        {addr && <a href={mapsUrl(addr)} target="_blank" rel="noopener noreferrer" title={t("list.openMap")} className="mt-0.5 flex gap-1 text-xs text-primary hover:underline"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />{addr}<span className="sr-only"> ({t("list.openMap")})</span></a>}
                       </td>
-                      <td className="px-2.5 py-4 text-muted">
+                      <td className="px-2 py-1.5 text-muted">
                         {c.email && <p className="flex items-center gap-1.5"><Mail className="h-4 w-4 shrink-0" aria-hidden /><span className="max-w-32 truncate">{c.email}</span></p>}
-                        {c.phone && <p className="mt-1 flex items-center gap-1.5"><Phone className="h-4 w-4 shrink-0" aria-hidden />{c.phone}</p>}
+                        {c.phone && <p className="mt-0.5 flex items-center gap-1.5"><Phone className="h-4 w-4 shrink-0" aria-hidden />{c.phone}</p>}
                         {!c.email && !c.phone && "—"}
                       </td>
-                      <td className="min-w-44 px-2.5 py-4">{property(c)}</td>
-                      <td className="px-2.5 py-4"><TimeBar x={x} dateFormat={df} /></td>
-                      <td className="px-2.5 py-4">
+                      <td className="min-w-44 px-2 py-1.5">{property(c)}</td>
+                      <td className="px-2 py-1.5"><TimeBar x={x} dateFormat={df} /></td>
+                      <td className="px-2 py-1.5">
                         <StatusBadge status={c.status} />
-                        {c.property_type && <p className="mt-1.5 flex items-center gap-1 text-xs text-muted"><Home className="h-3.5 w-3.5" aria-hidden />{tp(c.property_type as never)}</p>}
+                        {c.property_type && <p className="mt-0.5 flex items-center gap-1 text-xs text-muted"><Home className="h-3.5 w-3.5" aria-hidden />{tp(c.property_type as never)}</p>}
                       </td>
-                      <td className="px-2.5 py-4">
+                      <td className="px-2 py-1.5">
                         {c.cleaning_frequency ? <span className="flex max-w-32 items-start gap-1.5"><CalendarClock className="h-4 w-4 text-muted" aria-hidden />{tf(c.cleaning_frequency as never)}</span> : <span className="text-muted">—</span>}
                       </td>
-                      <td className="px-2.5 py-4"><Stars value={c.rating} label={c.rating ? t("list.stars", { count: c.rating }) : t("list.noRating")} /></td>
-                      <td className="px-2.5 py-4">{owes(x)}</td>
-                      <td className="px-2.5 py-4 text-right">{menu(c)}</td>
+                      <td className="px-2 py-1.5"><Stars value={c.rating} label={c.rating ? t("list.stars", { count: c.rating }) : t("list.noRating")} /></td>
+                      <td className="px-2 py-1.5">{owes(x)}</td>
+                      <td className="px-2 py-1.5 text-right">{menu(c)}</td>
                     </ClickableRow>
                   );
                 })}

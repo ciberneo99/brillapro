@@ -21,6 +21,9 @@
   --sidebar-fg: #ffffff;
   --success: #067647;
   --success-soft: #dcf5e7;
+  --todo: #15803d;
+  --todo-fg: #ffffff;
+  --todo-edge: #14532d;
   --warning: #a84b06;
   --warning-soft: #fdecd3;
   --danger: #b42318;
@@ -50,6 +53,9 @@
   --sidebar-fg: #e6f0f3;
   --success: #4ade80;
   --success-soft: #0f3322;
+  --todo: #16a34a;
+  --todo-fg: #ffffff;
+  --todo-edge: #4ade80;
   --warning: #fbbf24;
   --warning-soft: #3a2a0a;
   --danger: #f87171;
@@ -79,6 +85,9 @@
   --sidebar-fg: #e6f0f3;
     --success: #4ade80;
     --success-soft: #0f3322;
+    --todo: #16a34a;
+    --todo-fg: #ffffff;
+    --todo-edge: #4ade80;
     --warning: #fbbf24;
     --warning-soft: #3a2a0a;
     --danger: #f87171;
@@ -105,6 +114,9 @@
   --color-primary-soft: var(--primary-soft);
   --color-success: var(--success);
   --color-success-soft: var(--success-soft);
+  --color-todo: var(--todo);
+  --color-todo-fg: var(--todo-fg);
+  --color-todo-edge: var(--todo-edge);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-danger: var(--danger);

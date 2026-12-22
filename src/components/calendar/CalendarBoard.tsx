@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import { createPortal } from "react-dom";
 import { ExternalLink, MapPin, X } from "lucide-react";
 import { Button, Card, cn } from "@/components/ui";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { TimeBox } from "@/components/ui/TimeRange";
 import { formatDateOnly } from "@/lib/dates";
 import { mapsUrl } from "@/lib/maps";
 import { formatMoney } from "@/lib/money";
@@ -28,16 +30,19 @@ const HOUR = 52; // px per hour in the time grid
 const SNAP = 15; // minutes
 const DEFAULT_LEN = 60; // minutes drawn for a job with a start but no end
 const NEW_LEN = 120; // length given to an all-day job dropped on the time grid
-const DAY = 24 * 60;
+const FIRST = 6 * 60; // the time grid shows 6 AM ...
+const LAST = 19 * 60; // ... to 7 PM
+const SPAN = LAST - FIRST;
+const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => i * 15);
 
 const TONE: Record<string, string> = {
-  scheduled: "bg-primary-soft text-primary border-primary",
+  scheduled: "bg-todo text-todo-fg border-todo-edge",
   in_progress: "bg-warning-soft text-warning border-warning",
   completed: "bg-success-soft text-success border-success",
   cancelled: "bg-surface-2 text-muted border-line line-through",
 };
 const BADGE: Record<string, string> = {
-  scheduled: "bg-primary-soft text-primary", in_progress: "bg-warning-soft text-warning",
+  scheduled: "bg-todo text-todo-fg", in_progress: "bg-warning-soft text-warning",
   completed: "bg-success-soft text-success", cancelled: "bg-surface-2 text-muted line-through",
 };
 
@@ -91,6 +96,8 @@ export function CalendarBoard({
   const press = useRef<{ job: CalendarJob; mode: Mode; sx: number; sy: number; moved: boolean; grab: number } | null>(null);
   const suppressClick = useRef(false);
 
+  /** To-do jobs are strong green; anything already past (completed, or its day has gone by) keeps the soft green. */
+  const tone = (j: CalendarJob) => (j.status === "scheduled" && j.scheduled_date < today ? TONE.completed : TONE[j.status] ?? TONE.scheduled);
   const editable = useCallback((j: CalendarJob) => canEdit && (j.status === "scheduled" || j.status === "in_progress"), [canEdit]);
 
   const fail = (code: string) => setError(code === "time" ? labels.moveTime : code === "locked" ? labels.moveLocked : labels.moveFailed);
@@ -126,8 +133,8 @@ export function CalendarBoard({
     if (p.mode === "resize") {
       const col = document.querySelector<HTMLElement>(`[data-col="${job.scheduled_date}"]`);
       if (!col || s0 == null) return;
-      const m = snap(((ev.clientY - col.getBoundingClientRect().top) / HOUR) * 60);
-      const next: Preview = { ...base, mode: "resize", date: job.scheduled_date, start: s0, end: clamp(m, s0 + SNAP, DAY), kind: "grid" };
+      const m = snap(((ev.clientY - col.getBoundingClientRect().top) / HOUR) * 60 + FIRST);
+      const next: Preview = { ...base, mode: "resize", date: job.scheduled_date, start: s0, end: clamp(m, s0 + SNAP, LAST), kind: "grid" };
       live.current = next; setPreview(next);
       return;
     }
@@ -141,8 +148,8 @@ export function CalendarBoard({
     if (target.dataset.col) {
       const len = s0 != null && e0 != null ? e0 - s0 : s0 != null ? null : NEW_LEN;
       const shown = len ?? DEFAULT_LEN;
-      const raw = ((ev.clientY - target.getBoundingClientRect().top) / HOUR) * 60 - p.grab;
-      const start = clamp(snap(raw), 0, DAY - shown);
+      const raw = ((ev.clientY - target.getBoundingClientRect().top) / HOUR) * 60 + FIRST - p.grab;
+      const start = clamp(snap(raw), FIRST, LAST - shown);
       const next: Preview = { ...base, mode: "move", date: target.dataset.col, start, end: len != null ? start + len : null, kind: "grid" };
       live.current = next; setPreview(next);
       return;
@@ -181,7 +188,7 @@ export function CalendarBoard({
     if (mode === "resize") e.stopPropagation();
     const col = (e.currentTarget as HTMLElement).closest<HTMLElement>("[data-col]");
     const s0 = toMin(job.start_time);
-    const grab = mode === "move" && col && s0 != null ? ((e.clientY - col.getBoundingClientRect().top) / HOUR) * 60 - s0 : 0;
+    const grab = mode === "move" && col && s0 != null ? ((e.clientY - col.getBoundingClientRect().top) / HOUR) * 60 + FIRST - s0 : 0;
     press.current = { job, mode, sx: e.clientX, sy: e.clientY, moved: false, grab };
     live.current = null;
     window.addEventListener("pointermove", onMove);
@@ -239,7 +246,7 @@ export function CalendarBoard({
                     {list.slice(0, 3).map((j) => (
                       <li key={j.id}>
                         <div {...eventProps(j)} title={`${j.title} · ${j.customer_name}`}
-                          className={cn("block truncate rounded px-1.5 py-0.5 text-xs", TONE[j.status] ?? TONE.scheduled, "border-l-2", editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
+                          className={cn("block truncate rounded px-1.5 py-0.5 text-xs", tone(j), "border-l-2", editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
                           {j.start_time && <strong>{formatTime(j.start_time)} </strong>}{j.customer_company ? <><strong>{j.customer_company}</strong> · </> : null}{j.title}
                         </div>
                       </li>
@@ -258,19 +265,19 @@ export function CalendarBoard({
   /* ───────── Week / Day (time grid) ───────── */
   const days = view === "day" ? [date] : weeks[0] ?? [];
   const gridScroll = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (gridScroll.current && (view === "week" || view === "day")) gridScroll.current.scrollTop = 7 * HOUR; }, [view, date]);
+  useEffect(() => { if (gridScroll.current && (view === "week" || view === "day")) gridScroll.current.scrollTop = 0; }, [view, date]);
 
   const block = (j: CalendarJob, laneInfo: { lane: number; count: number }, p?: Preview) => {
     const s = p ? p.start! : toMin(j.start_time)!;
     const e = p ? p.end : toMin(j.end_time);
     const endShown = e ?? s + DEFAULT_LEN;
-    const top = (s / 60) * HOUR;
-    const height = Math.max(22, ((endShown - s) / 60) * HOUR - 2);
+    const top = (Math.max(0, s - FIRST) / 60) * HOUR;
+    const height = Math.max(22, ((endShown - Math.max(s, FIRST)) / 60) * HOUR - 2);
     const pct = 100 / laneInfo.count;
     const can = editable(j);
     const common = {
       style: { top, height, left: `calc(${laneInfo.lane * pct}% + 1px)`, width: `calc(${pct}% - 3px)` },
-      className: cn("absolute overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-xs leading-tight shadow-sm", TONE[j.status] ?? TONE.scheduled),
+      className: cn("absolute overflow-hidden rounded-md border-l-4 px-1.5 py-0.5 text-xs leading-tight shadow-sm", tone(j)),
     };
     if (p) {
       return (
@@ -316,7 +323,7 @@ export function CalendarBoard({
               <div key={d} data-allday={d} onClick={(e) => addAt(e, d)} className={cn(canEdit && "cursor-cell", "min-h-8 space-y-1 border-l border-line p-1", target && "bg-primary-soft ring-2 ring-inset ring-primary")}>
                 {allDay.map((j) => (
                   <div key={j.id} {...eventProps(j)} title={`${j.title} · ${j.customer_name}`}
-                    className={cn("truncate rounded border-l-4 px-1.5 py-0.5 text-xs font-semibold", TONE[j.status] ?? TONE.scheduled, editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
+                    className={cn("truncate rounded border-l-4 px-1.5 py-0.5 text-xs font-semibold", tone(j), editable(j) ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", dragging === j.id && "opacity-40")}>
                     <CustomerLabel name={j.customer_name} company={j.customer_company} /> · {j.title}
                   </div>
                 ))}
@@ -326,9 +333,9 @@ export function CalendarBoard({
         </div>
         <div ref={gridScroll} className="relative max-h-[68vh] overflow-y-auto">
           <div className="grid" style={{ gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(0, 1fr))` }}>
-            <div className="relative" style={{ height: DAY / 60 * HOUR }}>
-              {Array.from({ length: 24 }, (_, h) => h).slice(1).map((h) => (
-                <span key={h} className="absolute right-1.5 -translate-y-1/2 text-[10px] text-muted" style={{ top: h * HOUR }}>{formatTime(hhmm(h * 60)).replace(":00", "")}</span>
+            <div className="relative" style={{ height: SPAN / 60 * HOUR }}>
+              {Array.from({ length: LAST / 60 - FIRST / 60 }, (_, i) => FIRST / 60 + i).slice(1).map((h) => (
+                <span key={h} className="absolute right-1.5 -translate-y-1/2 text-[10px] text-muted" style={{ top: (h - FIRST / 60) * HOUR }}>{formatTime(hhmm(h * 60)).replace(":00", "")}</span>
               ))}
             </div>
             {days.map((d) => {
@@ -336,8 +343,8 @@ export function CalendarBoard({
               const lanes = layoutLanes(timed.map((j) => ({ id: j.id, s: toMin(j.start_time)!, e: Math.max(toMin(j.end_time) ?? toMin(j.start_time)! + DEFAULT_LEN, toMin(j.start_time)! + 30) })));
               const pj = preview?.kind === "grid" && preview.date === d ? items.find((j) => j.id === preview.id) : undefined;
               return (
-                <div key={d} data-col={d} onClick={(e) => addAt(e, d, Math.floor(clamp((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60, 0, DAY - SNAP) / SNAP) * SNAP)} className={cn("relative border-l border-line", canEdit && "cursor-cell")}
-                  style={{ height: DAY / 60 * HOUR, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent ${HOUR}px)` }}>
+                <div key={d} data-col={d} onClick={(e) => addAt(e, d, Math.floor(clamp((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR * 60 + FIRST, FIRST, LAST - SNAP) / SNAP) * SNAP)} className={cn("relative overflow-hidden border-l border-line", canEdit && "cursor-cell")}
+                  style={{ height: SPAN / 60 * HOUR, backgroundImage: `repeating-linear-gradient(to bottom, var(--line) 0, var(--line) 1px, transparent 1px, transparent ${HOUR}px)` }}>
                   {timed.map((j) => block(j, lanes.get(j.id) ?? { lane: 0, count: 1 }))}
                   {pj && preview && block(pj, { lane: 0, count: 1 }, preview)}
                 </div>
@@ -418,8 +425,8 @@ function JobDetails({
   onSave: (date: string, start: string | null, end: string | null) => void; fail: (code: string) => void;
 }) {
   const [date, setDate] = useState(job.scheduled_date);
-  const [start, setStart] = useState(job.start_time?.slice(0, 5) ?? "");
-  const [end, setEnd] = useState(job.end_time?.slice(0, 5) ?? "");
+  const [start, setStart] = useState<number | null>(toMin(job.start_time));
+  const [end, setEnd] = useState<number | null>(toMin(job.end_time));
   const [editing, setEditing] = useState(false);
   const s0 = toMin(job.start_time);
   const when = `${formatDateOnly(job.scheduled_date, dateFormat)} · ${s0 != null ? range(s0, toMin(job.end_time)) : labels.allDay}`;
@@ -429,9 +436,9 @@ function JobDetails({
 
   const save = () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
-    if (end && !start) return fail("time");
-    if (start && end && end <= start) return fail("time");
-    onSave(date, start || null, end || null);
+    if (end != null && start == null) return fail("time");
+    if (start != null && end != null && end <= start) return fail("time");
+    onSave(date, start != null ? hhmm(start) : null, end != null ? hhmm(end) : null);
   };
 
   return createPortal(
@@ -464,13 +471,15 @@ function JobDetails({
               <button type="button" onClick={() => setEditing(true)} className="text-sm font-medium text-primary hover:underline">{labels.reschedule}</button>
             ) : (
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-2">
-                  <label className="col-span-3 space-y-1 text-xs font-medium sm:col-span-1">{labels.date}
-                    <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-2 text-base text-fg sm:text-sm" /></label>
-                  <label className="col-span-3 space-y-1 text-xs font-medium sm:col-span-1">{labels.start}
-                    <input type="time" value={start} onChange={(e) => setStart(e.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-2 text-base text-fg sm:text-sm" /></label>
-                  <label className="col-span-3 space-y-1 text-xs font-medium sm:col-span-1">{labels.end}
-                    <input type="time" value={end} onChange={(e) => setEnd(e.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-2 text-base text-fg sm:text-sm" /></label>
+                <div className="space-y-3">
+                  <div className="space-y-1"><label htmlFor="job-date" className="text-xs font-medium">{labels.date}</label>
+                    <DatePicker id="job-date" name="scheduled_date" defaultValue={date} dateFormat={dateFormat} onChange={setDate} /></div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="space-y-1"><label htmlFor="job-start" className="text-xs font-medium">{labels.start}</label>
+                      <TimeBox id="job-start" name="start_time" value={start} onChange={setStart} options={TIME_OPTIONS} placeholder={labels.start} ariaLabel={labels.start} /></div>
+                    <div className="space-y-1"><label htmlFor="job-end" className="text-xs font-medium">{labels.end}</label>
+                      <TimeBox id="job-end" name="end_time" value={end} onChange={setEnd} options={TIME_OPTIONS} placeholder={labels.end} ariaLabel={labels.end} /></div>
+                  </div>
                 </div>
                 <Button type="button" onClick={save} className="w-full sm:w-auto">{labels.save}</Button>
               </div>
