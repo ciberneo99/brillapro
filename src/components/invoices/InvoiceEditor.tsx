@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button, Input, cn } from "@/components/ui";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { computeTotals, moveItem, textToCents, textToQty } from "@/lib/invoice-math";
-import { formatMoney } from "@/lib/money";
+import { centsToMoneyText, formatMoney } from "@/lib/money";
 import { DEFAULT_BRAND, readableOnWhite, textOn } from "@/lib/brand-color";
 import { formatMoneyFinal, formatMoneyTyping } from "@/lib/numbers";
 import { CustomerSearch, type CustomerOption } from "./CustomerSearch";
@@ -24,8 +24,9 @@ const ta = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm";
 
 /** The invoice as a document: header in three columns, customer search, drag-to-reorder items, live totals. One Save writes everything. */
 export function InvoiceEditor({
-  number, company, customers, initial, currency, dateFormat, action, error, brand,
+  number, company, customers, initial, currency, dateFormat, action, error, brand, services = [],
 }: {
+  services?: { name: string; priceCents: number | null }[];
   brand?: string | null; number: string; company: SheetCompany; customers: CustomerOption[]; initial: EditorInvoice; currency: string; dateFormat: string;
   action: (formData: FormData) => void | Promise<void>; error?: boolean;
 }) {
@@ -54,6 +55,13 @@ export function InvoiceEditor({
   );
 
   const update = (key: number, patch: Partial<EditorLine>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
+  /** Typing in the description suggests the services; picking one writes its exact name (so reports group it) and fills the price if it is still empty. */
+  const pickDescription = (r: Row, value: string) => {
+    const svc = services.find((s) => s.name.toLowerCase() === value.trim().toLowerCase());
+    if (!svc) return update(r.key, { description: value });
+    const empty = textToCents(r.price) === 0;
+    update(r.key, { description: svc.name, ...(empty && svc.priceCents != null ? { price: formatMoneyFinal(centsToMoneyText(svc.priceCents)) } : {}) });
+  };
   const move = (from: number, to: number) => {
     if (to < 0 || to >= rows.length) return;
     setRows((rs) => moveItem(rs, from, to));
@@ -109,6 +117,7 @@ export function InvoiceEditor({
       {/* Items */}
       <section className="py-6" aria-labelledby="items">
         <h2 id="items" className="sr-only">{t("items")}</h2>
+        <datalist id="invoice-services">{services.map((s) => <option key={s.name} value={s.name} />)}</datalist>
         <div className="hidden grid-cols-[2rem_minmax(0,1fr)_5rem_8rem_7rem_4.5rem] gap-2 rounded-lg px-2 py-2 text-xs font-semibold md:grid" style={{ backgroundColor: brandColor, color: textOn(brandColor) }}>
           <span /><span>{t("description")}</span><span className="text-right">{t("qty")}</span><span className="text-right">{t("rate")}</span><span className="text-right">{t("amount")}</span><span />
         </div>
@@ -130,7 +139,7 @@ export function InvoiceEditor({
                 ><GripVertical className="h-4 w-4" /></span>
               </div>
               <div className="min-w-0 space-y-2 md:space-y-0">
-                <Input value={r.description} onChange={(e) => update(r.key, { description: e.target.value })} maxLength={200} placeholder={t("descriptionPlaceholder")} aria-label={`${t("description")} ${i + 1}`} />
+                <Input list="invoice-services" value={r.description} onChange={(e) => pickDescription(r, e.target.value)} maxLength={200} placeholder={t("descriptionPlaceholder")} aria-label={`${t("description")} ${i + 1}`} />
                 <div className="grid grid-cols-3 gap-2 md:hidden">
                   <Input value={r.quantity} onChange={(e) => update(r.key, { quantity: e.target.value.replace(/[^\d.]/g, "").slice(0, 8) })} inputMode="decimal" aria-label={t("qty")} placeholder={t("qty")} />
                   <Input value={r.price} onChange={(e) => update(r.key, { price: formatMoneyTyping(e.target.value) })} onBlur={() => update(r.key, { price: formatMoneyFinal(r.price) })} inputMode="decimal" aria-label={t("rate")} placeholder={t("rate")} />

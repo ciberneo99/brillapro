@@ -6,6 +6,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
 import { requireContext } from "@/lib/session";
+import { parseMoneyToCents } from "@/lib/money";
 import { normalizeName } from "@/lib/text";
 
 const nameSchema = z.string().transform((v) => normalizeName(v).trim()).pipe(z.string().min(1).max(80));
@@ -31,11 +32,17 @@ export async function addServiceType(formData: FormData) {
 export async function updateServiceType(id: string, formData: FormData) {
   const ctx = await requireContext();
   if (!can(ctx.role, "services:write")) redirect("/settings/services");
-  const patch: { name?: string; is_active?: boolean } = {};
+  const patch: { name?: string; is_active?: boolean; default_price_cents?: number | null } = {};
   if (formData.has("name")) {
     const name = nameSchema.safeParse(String(formData.get("name") ?? ""));
     if (!name.success) redirect("/settings/services?error=invalid");
     patch.name = name.data;
+  }
+  if (formData.has("price")) {
+    const text = String(formData.get("price") ?? "").trim();
+    const cents = text === "" ? null : parseMoneyToCents(text);
+    if (text !== "" && cents == null) redirect("/settings/services?error=invalid");
+    patch.default_price_cents = cents;
   }
   if (formData.has("is_active")) patch.is_active = formData.get("is_active") === "true";
   const supabase = await createClient();

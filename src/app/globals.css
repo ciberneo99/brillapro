@@ -24,6 +24,9 @@
   --todo: #15803d;
   --todo-fg: #ffffff;
   --todo-edge: #14532d;
+  --spot: #fff3cf;
+  --spot-edge: #d97706;
+  --alt: #e8f2fd;
   --task: #7c3aed;
   --task-soft: #f3ecff;
   --warning: #a84b06;
@@ -58,6 +61,9 @@
   --todo: #16a34a;
   --todo-fg: #ffffff;
   --todo-edge: #4ade80;
+  --spot: #3a2f12;
+  --spot-edge: #fbbf24;
+  --alt: #12263a;
   --task: #a78bfa;
   --task-soft: #251a40;
   --warning: #fbbf24;
@@ -92,6 +98,9 @@
     --todo: #16a34a;
     --todo-fg: #ffffff;
     --todo-edge: #4ade80;
+    --spot: #3a2f12;
+    --spot-edge: #fbbf24;
+    --alt: #12263a;
     --task: #a78bfa;
     --task-soft: #251a40;
     --warning: #fbbf24;
@@ -123,6 +132,8 @@
   --color-todo: var(--todo);
   --color-todo-fg: var(--todo-fg);
   --color-todo-edge: var(--todo-edge);
+  --color-spot: var(--spot);
+  --color-alt: var(--alt);
   --color-task: var(--task);
   --color-task-soft: var(--task-soft);
   --color-warning: var(--warning);

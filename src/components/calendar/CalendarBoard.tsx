@@ -38,6 +38,7 @@ const NEW_LEN = 120; // length given to an all-day job dropped on the time grid
 const FIRST = 6 * 60; // the time grid shows 6 AM ...
 const LAST = 19 * 60; // ... to 7 PM
 const SPAN = LAST - FIRST;
+const PAST_HOUR = 19; // after 7 PM today's jobs are shown as past
 const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => i * 15);
 
 const TONE: Record<string, string> = {
@@ -80,10 +81,10 @@ function layoutLanes(list: { id: string; s: number; e: number }[]) {
 }
 
 export function CalendarBoard({
-  view, date, today, locale, weeks, jobs, tasks, canTask, canEdit, dayHrefs, newJobHref, currency, dateFormat, labels,
+  view, date, today, locale, weeks, jobs, tasks, timezone, canTask, canEdit, dayHrefs, newJobHref, currency, dateFormat, labels,
 }: {
   view: "month" | "week" | "day" | "agenda"; date: string; today: string; locale: string; weeks: string[][]; jobs: CalendarJob[];
-  tasks: CalendarTask[]; canTask: boolean; canEdit: boolean; dayHrefs: Record<string, string>; newJobHref: string; currency: string; dateFormat: string; labels: CalendarLabels;
+  tasks: CalendarTask[]; timezone: string; canTask: boolean; canEdit: boolean; dayHrefs: Record<string, string>; newJobHref: string; currency: string; dateFormat: string; labels: CalendarLabels;
 }) {
   const [items, setItems] = useState(jobs);
   // Fresh data from the server replaces the local (optimistic) copy.
@@ -92,6 +93,16 @@ export function CalendarBoard({
   const [taskItems, setTaskItems] = useState(tasks);
   const [seenTasks, setSeenTasks] = useState(tasks);
   if (seenTasks !== tasks) { setSeenTasks(tasks); setTaskItems(tasks); }
+  // From 7 PM (company time zone) the current day counts as done: its jobs take the "past" colour.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      try { setLate(Number(new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "2-digit", hourCycle: "h23" }).format(new Date())) >= PAST_HOUR); } catch { setLate(false); }
+    };
+    check();
+    const id = setInterval(check, 60_000);
+    return () => clearInterval(id);
+  }, [timezone]);
   const [adding, setAdding] = useState<{ date: string; start?: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -106,7 +117,7 @@ export function CalendarBoard({
   const suppressClick = useRef(false);
 
   /** To-do jobs are strong green; anything already past (completed, or its day has gone by) keeps the soft green. */
-  const tone = (j: CalendarJob) => (j.status === "scheduled" && j.scheduled_date < today ? TONE.completed : TONE[j.status] ?? TONE.scheduled);
+  const tone = (j: CalendarJob) => (j.status === "scheduled" && (j.scheduled_date < today || (late && j.scheduled_date === today)) ? TONE.completed : TONE[j.status] ?? TONE.scheduled);
   const editable = useCallback((j: CalendarJob) => canEdit && (j.status === "scheduled" || j.status === "in_progress"), [canEdit]);
 
   const fail = (code: string) => setError(code === "time" ? labels.moveTime : code === "locked" ? labels.moveLocked : labels.moveFailed);

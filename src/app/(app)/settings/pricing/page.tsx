@@ -20,7 +20,7 @@ export default async function PricingSettingsPage({ searchParams }: { searchPara
   const canEdit = can(ctx.role, "settings:write");
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-3">
       <div>
         <Link href="/settings" className="text-sm text-muted hover:text-fg">← {t("back")}</Link>
         <div className="mt-1 flex flex-wrap items-center gap-3">

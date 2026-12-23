@@ -6,6 +6,7 @@ import { InvoiceEditor } from "@/components/invoices/InvoiceEditor";
 import { InvoiceStatusBadge } from "@/components/invoices/InvoiceStatusBadge";
 import { BillToDetails } from "@/components/invoices/BillToDetails";
 import { CustomerLabel } from "@/components/CustomerLabel";
+import { listServiceTypes } from "@/modules/services/queries";
 import { InvoiceToolbar } from "@/components/invoices/InvoiceToolbar";
 import { PaymentHistory } from "@/components/invoices/PaymentHistory";
 import { SheetHeader } from "@/components/invoices/SheetHeader";
@@ -56,6 +57,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
   const { data: cust } = await (await createClient()).from("customers").select("phone,company_name").eq("id", inv.customer_id).maybeSingle();
   const customerPhone = inv.customer_phone ?? (inv.status === "draft" ? cust?.phone ?? null : null); // an issued invoice keeps the phone it had
   const customerCompany = cust?.company_name || null;
+  const services = editable ? (await listServiceTypes()).filter((s) => s.is_active).map((s) => ({ name: s.name, priceCents: s.default_price_cents })) : [];
   let customers: { id: string; name: string; email: string | null; phone: string | null; address: string | null; company: string | null }[] = [];
   if (editable) {
     const supabase = await createClient();
@@ -104,6 +106,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
 
       {editable ? (
         <InvoiceEditor
+          services={services}
           number={num} brand={brandColor} company={company} customers={customers} currency={cur} dateFormat={fmt} error={sp.error === "invalid"}
           action={saveInvoiceDraft.bind(null, id)}
           initial={{

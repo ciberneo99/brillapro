@@ -585,6 +585,9 @@
     "customersCount": "{count, plural, =0 {Aún no hay clientes activos} one {# cliente activo} other {# clientes activos}}"
   },
   "services": {
+    "price": "Precio por defecto",
+    "pricePlaceholder": "0.00",
+    "save": "Guardar",
     "title": "Tipos de servicio",
     "back": "Volver a configuración",
     "saveName": "Guardar nombre",
@@ -847,6 +850,8 @@
     "back": "Volver a trabajos",
     "all": "Todos",
     "upcoming": "Próximos",
+    "sortNewest": "Más recientes primero",
+    "sortOldest": "Más antiguos primero",
     "empty": "Aún no hay trabajos",
     "emptyBody": "Crea un trabajo, o convierte una cotización aceptada en uno.",
     "employeeNote": "Ves los trabajos que te asignaron.",

@@ -32,12 +32,12 @@ export function PricingSettingsForm({ config, canEdit }: { config: PricingConfig
   const add = () => { setRows((r) => [...r, { key: next, id: "", name: "", price: "" }]); setNext((n) => n + 1); };
   const remove = (key: number) => setRows((r) => r.filter((x) => x.key !== key));
 
-  const num = "h-10 text-right tabular-nums";
+  const num = "h-8! text-right tabular-nums";
   const rowLabel = "text-sm font-medium";
   return (
-    <form action={savePricingSettings} className="space-y-6">
-      <fieldset disabled={!canEdit} className="space-y-6">
-        <Card accent="teal" className="space-y-4">
+    <form action={savePricingSettings} className="space-y-3">
+      <fieldset disabled={!canEdit} className="space-y-3">
+        <Card accent="teal" className="space-y-2 p-3!">
           <div>
             <SectionTitle accent="teal">{ts("typesTitle")}</SectionTitle>
             <p className="mt-1 text-sm text-muted">{ts("typesHelp")}</p>
@@ -64,8 +64,8 @@ export function PricingSettingsForm({ config, canEdit }: { config: PricingConfig
           <p className="text-xs text-muted">{ts("example")}</p>
         </Card>
 
-        <div className="grid gap-6 md:grid-cols-2">
-          <Card accent="amber" className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Card accent="amber" className="space-y-2 p-3!">
             <div>
               <SectionTitle accent="amber">{ts("conditionsTitle")}</SectionTitle>
               <p className="mt-1 text-sm text-muted">{ts("conditionsHelp")}</p>
@@ -80,7 +80,7 @@ export function PricingSettingsForm({ config, canEdit }: { config: PricingConfig
             ))}
           </Card>
 
-          <Card accent="blue" className="space-y-4">
+          <Card accent="blue" className="space-y-2 p-3!">
             <div>
               <SectionTitle accent="blue">{ts("frequenciesTitle")}</SectionTitle>
               <p className="mt-1 text-sm text-muted">{ts("frequenciesHelp")}</p>
@@ -96,12 +96,12 @@ export function PricingSettingsForm({ config, canEdit }: { config: PricingConfig
           </Card>
         </div>
 
-        <Card accent="violet" className="space-y-4">
+        <Card accent="violet" className="space-y-2 p-3!">
           <div>
             <SectionTitle accent="violet">{ts("extrasTitle")}</SectionTitle>
             <p className="mt-1 text-sm text-muted">{ts("extrasHelp")}</p>
           </div>
-          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
             <div className="grid grid-cols-[1fr_7rem] items-center gap-3">
               <label htmlFor="bath_free" className={rowLabel}>{ts("freeBaths")}</label>
               <Input id="bath_free" name="bath_free" inputMode="numeric" defaultValue={String(config.baths.free_full)} className={num} />
@@ -125,16 +125,16 @@ export function PricingSettingsForm({ config, canEdit }: { config: PricingConfig
           </div>
         </Card>
 
-        <Card accent="rose" className="space-y-4">
+        <Card accent="rose" className="space-y-2 p-3!">
           <div>
             <SectionTitle accent="rose">{ts("addonsTitle")}</SectionTitle>
             <p className="mt-1 text-sm text-muted">{ts("addonsHelp")}</p>
           </div>
           <input type="hidden" name="addons" value={JSON.stringify(rows.map((r) => ({ id: r.id, name: r.name, price: r.price })))} />
-          <ul className="space-y-2">
+          <ul className="space-y-1.5">
             {rows.map((r) => (
               <li key={r.key} className="grid grid-cols-[1fr_7rem_auto] items-center gap-2">
-                <Input value={r.name} onChange={(e) => patch(r.key, { name: e.target.value })} maxLength={60} placeholder={ts("addonName")} aria-label={ts("addonName")} />
+                <Input className="h-8!" value={r.name} onChange={(e) => patch(r.key, { name: e.target.value })} maxLength={60} placeholder={ts("addonName")} aria-label={ts("addonName")} />
                 <Unit before="$">
                   <Input value={r.price} onChange={(e) => patch(r.key, { price: e.target.value })} inputMode="decimal" placeholder="0.00" aria-label={ts("addonPrice")} className={cn(num, "pl-6")} />
                 </Unit>

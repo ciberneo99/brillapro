@@ -78,3 +78,18 @@ export async function jobsInRange(from: string, to: string, employeeId?: string,
   const { data } = await q;
   return (data ?? []) as CalendarJob[];
 }
+
+/** The nearest day (today or later) that has a job, ignoring cancelled and completed ones unless that status is the filter. Highlighted in the "Upcoming" list. */
+export async function nextJobDate(from: string, status?: string): Promise<string | null> {
+  const supabase = await createClient();
+  let q = supabase.from("jobs").select("scheduled_date").gte("scheduled_date", from);
+  q = status && (JOB_STATUSES as readonly string[]).includes(status) ? q.eq("status", status) : q.not("status", "in", "(cancelled,completed)");
+  const { data } = await q.order("scheduled_date").limit(1);
+  return data?.[0]?.scheduled_date ?? null;
+}
+
+/** Completes the jobs whose day is over (after 7 PM company time on the day itself). Staff only; harmless for anyone else. */
+export async function autoCompletePastJobs(tenantId: string): Promise<void> {
+  const supabase = await createClient();
+  await supabase.rpc("auto_complete_past_jobs", { p_tenant: tenantId });
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Select, cn } from "@/components/ui";
+import { autoCompletePastJobs } from "@/modules/jobs/queries";
 import { tasksInRange } from "@/modules/notebook/queries";
 import { CalendarBoard, type CalendarLabels } from "@/components/calendar/CalendarBoard";
 import { addDays, addMonths, isIsoDate, monthGrid, startOfWeek, todayIso, weekDays } from "@/lib/calendar";
@@ -36,6 +37,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
   const from = view === "day" ? date : view === "agenda" ? date : weeks[0][0];
   const to = view === "day" ? date : view === "agenda" ? addDays(date, AGENDA_DAYS - 1) : weeks.at(-1)!.at(-1)!;
   const showCancelled = sp.cancelled === "1";
+  if (staff) await autoCompletePastJobs(ctx.tenant.id);
   const jobs = await jobsInRange(from, to, employee, showCancelled);
   const canTask = can(ctx.role, "notebook:write");
   const tasks = can(ctx.role, "notebook:read") ? await tasksInRange(from, to) : [];
@@ -111,7 +113,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
       </div>
 
       <CalendarBoard
-        view={view} date={date} today={today} locale={locale} weeks={view === "day" ? [[date]] : weeks} jobs={jobs} tasks={tasks} canTask={canTask} canEdit={staff}
+        view={view} date={date} today={today} locale={locale} weeks={view === "day" ? [[date]] : weeks} jobs={jobs} tasks={tasks} timezone={ctx.settings.timezone} canTask={canTask} canEdit={staff}
         dayHrefs={dayHrefs} newJobHref="/jobs/new?date=" currency={ctx.settings.currency} dateFormat={fmt} labels={labels}
       />
     </div>
